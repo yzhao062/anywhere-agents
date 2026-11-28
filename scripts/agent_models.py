@@ -1126,14 +1126,18 @@ def cmd_map(args: argparse.Namespace) -> int:
 # actual: what a CLI reports it ran on
 # --------------------------------------------------------------------------
 
-def claude_actual(session_id: str) -> tuple | None:
-    """(model id, effort) from the transcript of a Claude Code session."""
+def claude_turns(session_id: str) -> tuple | None:
+    """(models in order of first use, last effort, refusal count) from the
+    transcript of a Claude Code session. Every turn counts, so a fallback
+    after a refusal shows even when the last turn is back on the first model."""
     base = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
     projects = (Path(base) if base else Path.home() / ".claude") / "projects"
     found = sorted(projects.glob(f"*/{session_id}.jsonl"))
     if not found:
         return None
-    model = effort = None
+    models: list = []
+    effort = None
+    refusals = 0
     for line in found[-1].read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             record = json.loads(line)
@@ -1142,11 +1146,22 @@ def claude_actual(session_id: str) -> tuple | None:
         if not isinstance(record, dict) or record.get("type") != "assistant":
             continue
         message = record.get("message") or {}
-        if isinstance(message, dict) and message.get("model"):
-            model = message["model"]
+        if isinstance(message, dict):
+            model = message.get("model")
+            # "<synthetic>" marks a message the client wrote, not a model.
+            if model and model != "<synthetic>" and model not in models:
+                models.append(model)
+            refusals += message.get("stop_reason") == "refusal"
         if record.get("effort"):
             effort = record["effort"]
-    return (model, effort) if model else None
+    return models, effort, refusals
+
+
+def claude_actual(session_id: str) -> tuple | None:
+    """(model id, effort) from the transcript of a Claude Code session; a run
+    on more than one model reports them joined with "+"."""
+    turns = claude_turns(session_id)
+    return ("+".join(turns[0]), turns[1]) if turns and turns[0] else None
 
 
 def codex_actual(stderr_text: str) -> tuple | None:
@@ -1260,8 +1275,10 @@ def compare(family: str, expected_model: str, expected_effort: str | None,
     tier_missing = False
     if family == "claude":
         alias = expected_model in ("fable", "opus", "sonnet", "haiku")
-        model_ok = actual_model == expected_model or (
-            alias and actual_model.startswith(f"claude-{expected_model}-"))
+        # A "+"-joined report is a run that switched models, which the audited
+        # fallbacks did inside one family, so it never matches.
+        model_ok = "+" not in actual_model and (actual_model == expected_model or (
+            alias and actual_model.startswith(f"claude-{expected_model}-")))
     elif family == "agy":
         # The version floats, so the family words decide. A tier written in the
         # expected slug must not be contradicted; a report that names no tier
@@ -1296,9 +1313,13 @@ def matches(family: str, expected_model: str, expected_effort: str | None,
 def cmd_actual(args: argparse.Namespace) -> int:
     """Print `actual=<model> <effort> status=<ok|mismatch|unknown>`; always exit 0."""
     result = None
+    refusals = 0
     try:
         if args.family == "claude" and args.session_id:
-            result = claude_actual(args.session_id)
+            turns = claude_turns(args.session_id)
+            if turns and turns[0]:
+                result = ("+".join(turns[0]), turns[1])
+                refusals = turns[2]
         elif args.family == "codex" and args.stderr_file:
             result = codex_actual(Path(args.stderr_file).read_text(encoding="utf-8", errors="replace"))
         elif args.family == "agy" and args.log_file:
@@ -1328,6 +1349,9 @@ def cmd_actual(args: argparse.Namespace) -> int:
     elif status == "unknown":
         print(f"agent_models: MODEL-UNVERIFIED family={args.family} requested={requested} "
               f"actual={model} -: the CLI did not report its effort", file=sys.stderr)
+    if refusals:
+        print(f"agent_models: MODEL-REFUSAL family={args.family} refusals={refusals}: "
+              f"a turn ended in a refusal", file=sys.stderr)
     print(f"actual={model} {effort or '-'} status={status}")
     return 0
 

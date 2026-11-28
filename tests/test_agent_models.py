@@ -871,14 +871,15 @@ class MatchesTests(unittest.TestCase):
 
 
 class ActualReaderTests(unittest.TestCase):
-    def test_claude_actual_reads_the_last_assistant_record(self) -> None:
+    def test_claude_actual_reads_every_assistant_record(self) -> None:
         sid = "11111111-2222-4333-8444-555555555555"
         with tempfile.TemporaryDirectory() as tmp:
             transcript = Path(tmp) / "projects" / "-some-project" / (sid + ".jsonl")
             transcript.parent.mkdir(parents=True)
             records = [
                 {"type": "user", "message": {"role": "user", "content": "hi"}},
-                {"type": "assistant", "message": {"model": "claude-fable-5-1"}, "effort": "high"},
+                {"type": "assistant", "message": {"model": "claude-fable-5-2"}, "effort": "high"},
+                {"type": "assistant", "message": {"model": "<synthetic>"}},
                 {"type": "assistant", "message": {"model": "claude-fable-5-2"}, "effort": "medium"},
             ]
             transcript.write_text(
@@ -887,6 +888,36 @@ class ActualReaderTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": tmp}):
                 self.assertEqual(agent_models.claude_actual(sid), ("claude-fable-5-2", "medium"))
                 self.assertIsNone(agent_models.claude_actual("00000000-0000-4000-8000-000000000000"))
+
+    def test_claude_fallback_turns_make_a_mismatch_and_refusals_are_reported(self) -> None:
+        # A refusal fallback mid-run, with the last turn back on the requested
+        # model: reading only the last turn would report a clean run.
+        sid = "22222222-3333-4444-8555-666666666666"
+        with tempfile.TemporaryDirectory() as tmp:
+            transcript = Path(tmp) / "projects" / "p" / (sid + ".jsonl")
+            transcript.parent.mkdir(parents=True)
+            records = [
+                {"type": "assistant", "message": {"model": "claude-opus-5-5", "stop_reason": "refusal"}},
+                {"type": "assistant", "message": {"model": "claude-opus-4-8"}},
+                {"type": "assistant", "message": {"model": "claude-opus-5-5"}, "effort": "high"},
+            ]
+            transcript.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": tmp}):
+                self.assertEqual(agent_models.claude_actual(sid),
+                                 ("claude-opus-5-5+claude-opus-4-8", "high"))
+                code, out, err = run_main(["actual", "--family", "claude", "--session-id", sid,
+                                           "--expect-model", "claude-opus-5-5",
+                                           "--expect-effort", "high"], {})
+                self.assertEqual(code, 0)
+                self.assertEqual(out.strip(), "actual=claude-opus-5-5+claude-opus-4-8 high status=mismatch")
+                self.assertIn("MODEL-MISMATCH", err)
+                self.assertIn("MODEL-REFUSAL family=claude refusals=1", err)
+        # The registry names Claude by alias, and the audited fallbacks stayed
+        # inside one family, so a switched run fails the alias too.
+        compare = agent_models.compare
+        self.assertEqual(compare("claude", "opus", None, "claude-opus-5-5", None), "ok")
+        self.assertEqual(compare("claude", "opus", None, "claude-opus-5-5+claude-opus-4-8", None),
+                         "mismatch")
 
     def test_claude_actual_without_an_effort_field_returns_none_for_effort(self) -> None:
         sid = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"

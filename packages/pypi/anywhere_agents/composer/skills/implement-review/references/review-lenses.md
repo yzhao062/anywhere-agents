@@ -8,10 +8,10 @@ Content-type-specific criteria for Codex reviews. Each lens is grounded in estab
 Based on Google's eng-practices code review guidelines and Microsoft's Engineering Fundamentals Playbook.
 
 1. **Design** -- Does the change belong here or in a library? Do the pieces interact sensibly? Does it fit the system's architecture? (Google)
-2. **Functionality** -- Does it do what the developer intended? Check edge cases, concurrency, and race conditions. (Google)
+2. **Functionality** -- Does it do what the request asks? Check the inputs and states it is meant to handle, concurrency included where it runs concurrently. (Google)
 3. **Complexity and over-engineering** -- Can a reader understand it quickly? Is any part over-engineered, prematurely generalized, or abstracted ahead of a second caller (YAGNI)? Flag speculative configurability, indirection with a single implementation, and functions with more than three arguments. Weight this by the code's expected lifetime: an abstraction that will be rewritten before it pays off is over-engineering. (Google, Microsoft)
 4. **Security and data protection** -- Injection, hardcoded secrets, unsafe deserialization, OWASP top-10 issues. Any PII or customer data exposure? (Microsoft)
-5. **Error handling** -- Are errors handled gracefully and explicitly? Are failure modes clear? (Microsoft)
+5. **Error handling** -- Are known errors handled explicitly, and does a failure surface rather than hide behind a catch-all, a silent fallback, or a default value? (Microsoft)
 6. **Tests** -- Are new behaviors covered? Do existing tests still make sense? Will they actually fail when the code breaks? (Google)
 7. **Naming and readability** -- Are names clear and proportional? Is control flow easy to follow? (Google)
 8. **Consistency** -- Does the change follow the style guide? If the guide is silent, is it consistent with surrounding code? (Google)

@@ -33,7 +33,7 @@ Keep the challenge proportionate to the plan's real risks:
 - **Scope additions**: ground each "should this also do Z?" in a user pain or opportunity.
 - **Calibrated scope**: when the scope is calibrated, say so and accept it; propose an expansion only when its user benefit is proportional to its cost.
 
-The `Scope-challenge focus:` line of the prompt template in section 1c (Send to reviewer) carries this contract into every plan-review send.
+The `Request`, `Scope-challenge focus:`, and `Request fidelity` lines of the prompt template in section 1c (Send to reviewer) go into every plan-review send, and the fidelity check applies to the proposed work.
 
 ## Illustrative examples
 

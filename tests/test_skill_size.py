@@ -30,8 +30,12 @@ ROOT = Path(__file__).resolve().parents[1]
 # Lowered 2026-11-15: prun text moved to references (40,776 -> 21,628).
 # Lowered 2026-11-15: implement-review text moved to references behind a round
 # checklist (147,798 -> 65,793).
+# Raised 2026-11-28 by 1,159 bytes (65,793 -> 66,952; file 65,748 -> 66,907),
+# keeping the earlier headroom, for the review request's verbatim user request,
+# the mandatory Request fidelity line, and the Will fix and Decline examples
+# for an unnamed departure and an unrequested guard.
 CEILINGS: dict[str, int] = {
-    "skills/implement-review/SKILL.md": 65_793,
+    "skills/implement-review/SKILL.md": 66_952,
     "skills/prun/SKILL.md": 21_628,
 }
 
