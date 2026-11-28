@@ -304,6 +304,35 @@ class DispatchGeminiUnitTests(unittest.TestCase):
             others = sorted(p.name for p in Path(temp).iterdir() if p != path)
         return published, error, text, others
 
+    def test_publish_writes_the_candidate_after_the_dispatch_second(self) -> None:
+        # anywhere-agents#59: a rename keeps the write's mtime, so the write
+        # must follow the wait. The clock stays in the dispatch second until
+        # the first sleep, so the order does not depend on host speed.
+        events: list[str] = []
+        clock = [1_000.5]
+
+        def fake_sleep(_seconds: float) -> None:
+            events.append("sleep")
+            clock[0] = 1_001.0
+
+        real_write = Path.write_bytes
+
+        def spy_write(target: Path, data: bytes) -> int:
+            events.append("write")
+            return real_write(target, data)
+
+        body = "Finding text for this round. " * 30
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "Review-Antigravity.md"
+            with mock.patch.object(self.module.time, "time", lambda: clock[0]), \
+                    mock.patch.object(self.module.time, "sleep", fake_sleep), \
+                    mock.patch.object(Path, "write_bytes", spy_write):
+                published, error = self.module.publish_review(
+                    f"<!-- Round 1 -->\n\n{body}\n", path, 1, 1_000, "nonce"
+                )
+        self.assertTrue(published, error)
+        self.assertEqual(events[:2], ["sleep", "write"])
+
     def test_publish_refuses_a_review_for_another_round(self) -> None:
         body = "Finding text for the earlier round. " * 30
         published, error, text, others = self._publish(
@@ -835,6 +864,21 @@ class StagedDriftRefusalTests(unittest.TestCase):
         self._write(repo, "a.txt", "two\n")
         self.assertEqual(self._drifted(repo), ["a.txt"])
 
+    def test_a_subdirectory_run_sees_drift_inside_and_outside_it(self) -> None:
+        # anywhere-agents#71: from sub/, `git ls-files` alone would report
+        # `deep.txt` and miss `root.txt`, so neither met the staged set.
+        repo = self._repo()
+        (repo / "sub").mkdir()
+        self._write(repo, "root.txt", "one\n")
+        self._write(repo, "sub/deep.txt", "one\n")
+        self._git(repo, "add", "root.txt", "sub/deep.txt")
+        self._git(repo, "commit", "-q", "-m", "seed")
+        self._git(repo, "rm", "-q", "root.txt", "sub/deep.txt")
+        (repo / "sub").mkdir(exist_ok=True)  # git rm removed the empty directory
+        self._write(repo, "root.txt", "back\n")
+        self._write(repo, "sub/deep.txt", "back\n")
+        self.assertEqual(self._drifted(repo / "sub"), ["root.txt", "sub/deep.txt"])
+
     def test_an_unstaged_path_outside_the_staged_set_does_not_count(self) -> None:
         repo = self._repo()
         self._write(repo, "b.txt", "seed\n")
@@ -940,13 +984,15 @@ class StagedDriftRefusalTests(unittest.TestCase):
         Real git writes a message on every failure these tests can reach, so
         neither branch is exercised by a constructed repository. Both exist so
         that a silent non-zero exit cannot be read as "no drift", which is the
-        shape the Round 1 finding was about. All three queries are named here
+        shape the Round 1 finding was about. Every query is named here
         because a Round 3 review deleted the first two fallback expressions
         and every test still passed; the exact message is asserted so that
         losing one cannot pass as a different one.
         """
         module = load_dispatch_module()
         cases = (
+            (("rev-parse", "--show-cdup"),
+             "git rev-parse --show-cdup exited 128"),
             (("diff", "--cached", "--name-only", "--no-renames"),
              "git diff --cached --name-only exited 128"),
             (("diff", "--name-only"),
@@ -1343,11 +1389,6 @@ class DispatchGeminiIntegrationTests(unittest.TestCase):
                         "MOCK_AGY_STATUS": "ERROR",
                         "MOCK_AGY_ERROR": "API error (attempt 2): UNAVAILABLE (code 503)",
                         "MOCK_AGY_RESPONSE": shape,
-                        # publish_review writes its candidate before it waits
-                        # out the dispatch second, so a result inside that second
-                        # leaves an mtime Check 2 reads as stale. A real review
-                        # takes minutes; the mock waits past the second instead.
-                        "MOCK_AGY_DELAY_SECONDS": "1.2",
                     }
                 )
                 self.assertEqual(

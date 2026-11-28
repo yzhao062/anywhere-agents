@@ -164,14 +164,14 @@ accident; it is not a sandbox, and a worker can still read any file the user can
    needs from session-internal tools first and write it into that unit's prompt. Pick read-only
    (scratch) or code-writing (clone) mode, and record the mode in the ledger.
 4. **Dispatch in parallel**: run `<python> scripts/dispatch-task-agy.py` in the background for each
-   unit (`scripts/dispatch-task.sh` for a Codex unit, `<python> scripts/dispatch-task-grok.py` for a Grok unit). With no `--mode` it runs `accept-edits` with `--dangerously-skip-permissions` in a scratch
+   unit (`bash scripts/dispatch-task.sh` for a Codex unit, `<python> scripts/dispatch-task-grok.py` for a Grok unit). With no `--mode` it runs `accept-edits` with `--dangerously-skip-permissions` in a scratch
    directory it creates. A caller-supplied workspace, meaning `PRUN_SCRATCH_CWD` (a throwaway clone
    for a code-writing unit) or `--add-dir` (a clone or snapshot the unit should see), requires an
    explicit `--mode accept-edits` or `--mode plan`, so the write-capable mode is a named choice for
    any directory the dispatcher did not create. `--continue-from <state-dir>` resumes an earlier
    unit's conversation for a follow-up turn.
-5. **Monitor (do not go idle)**: launch `scripts/monitor.sh <state-dir> ...` in the background
-   (`run_in_background=true`) and wait on its completion. It wakes you on the first actionable event:
+5. **Monitor (do not go idle)**: launch `bash scripts/monitor.sh <state-dir> ...` in the background
+   (`run_in_background=true`) and wait for it. It wakes you on the first actionable event:
    all done, any unit **stalled** (tail no-growth for `PRUN_STALL_THRESHOLD`, default 10 min), or any
    unit **failed** (`FALLBACK` result or dead dispatch), printing a per-unit digest. On a stall,
    surface it to the user with a likely cause (capacity or concurrency pressure; suggest lowering the
@@ -277,7 +277,7 @@ overwriting, or promoting a unit is safe, or that the unit is finished.
 ## monitor usage
 
 ```
-scripts/monitor.sh <state-dir-1> <state-dir-2> ...
+bash scripts/monitor.sh <state-dir-1> <state-dir-2> ...
 ```
 
 - Takes the `STATE-DIR` paths from each dispatch (not result files); reads each unit's `tail` (growth),

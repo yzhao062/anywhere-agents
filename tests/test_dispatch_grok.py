@@ -932,6 +932,22 @@ class TestDispatchGrokStagedDrift(DispatchGrokHarness):
         proc, _ = self._run_dispatch()
         self._assert_refused(proc)
 
+    def test_a_subdirectory_run_sees_drift_inside_and_outside_it(self) -> None:
+        # anywhere-agents#71: the queries run at the root, so a run from sub/
+        # still sees a recreated deletion above it and one inside it.
+        (self.repo_dir / "sub").mkdir()
+        (self.repo_dir / "sub" / "deep.txt").write_text("one\n", encoding="utf-8")
+        self._git("add", "sub/deep.txt")
+        self._git("commit", "-q", "-m", "seed")
+        self._git("rm", "-q", "-f", "tracked.txt", "sub/deep.txt")
+        (self.repo_dir / "sub").mkdir(exist_ok=True)  # git rm removed the empty directory
+        (self.repo_dir / "tracked.txt").write_text("back\n", encoding="utf-8")
+        (self.repo_dir / "sub" / "deep.txt").write_text("back\n", encoding="utf-8")
+        self.assertEqual(
+            DISPATCH.staged_paths_edited_since(self.repo_dir / "sub"),
+            ["sub/deep.txt", "tracked.txt"],
+        )
+
     def test_staged_rename_with_the_old_path_recreated_is_refused(self) -> None:
         self._git("commit", "-q", "-m", "stage baseline")
         self._git("mv", "tracked.txt", "moved.txt")

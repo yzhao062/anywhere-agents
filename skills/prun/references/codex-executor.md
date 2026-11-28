@@ -5,7 +5,7 @@ Read this when the user names Codex for a unit or a batch.
 ## dispatch-task usage (Codex, only when the user names it)
 
 ```
-scripts/dispatch-task.sh --prompt-file <prompt> --result-file <fresh abs result> --unit-id <id>
+bash scripts/dispatch-task.sh --prompt-file <prompt> --result-file <fresh abs result> --unit-id <id>
 ```
 
 It takes only these three arguments, so a Codex unit gets no follow-up turn. Result publishing,

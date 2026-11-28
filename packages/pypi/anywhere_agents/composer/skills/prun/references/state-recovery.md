@@ -10,7 +10,7 @@ not prove the dispatcher exited 0, so check dispatcher completion before accepti
 `SKILL.md` flow step 6).
 
 ```
-scripts/gather.sh <result-file-1> <result-file-2> ...
+bash scripts/gather.sh <result-file-1> <result-file-2> ...
 ```
 
 - Prints `GATHER-START count=N timeout=Ss`, then `DONE <abs-path>` or `FALLBACK <abs-path>` per file
@@ -24,7 +24,7 @@ scripts/gather.sh <result-file-1> <result-file-2> ...
 ## report-state usage
 
 ```
-scripts/report-state.sh   [--root DIR] [--json] [--summary] [--sort path|tail-bytes-desc]
+bash scripts/report-state.sh   [--root DIR] [--json] [--summary] [--sort path|tail-bytes-desc]
                           [--min-tail-bytes N] [--include-legacy-pid]
 ```
 
@@ -118,7 +118,7 @@ reported, `2` a usage error. An unreadable root is never reported as an empty on
 ## snapshot-tail usage
 
 ```
-scripts/snapshot-tail.sh   --unit DIR [--dest DIR | --output FILE] [--json]
+bash scripts/snapshot-tail.sh   --unit DIR [--dest DIR | --output FILE] [--json]
 ```
 
 Copies one unit's `tail` into a ZIP holding exactly two members, `tail.bin` and `manifest.json`,

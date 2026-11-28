@@ -50,7 +50,7 @@ git diff --name-only HEAD~1 HEAD -- README.md README.zh-CN.md
 # same change to README.zh-CN.md (translated). New images used by README.md (e.g. docs/*.png) must
 # also be referenced in README.zh-CN.md unless the image is English-only by design.
 
-# 5. Cross-repo parity with the private `yzhao062/agent-config` source repo.
+# 5. Cross-repo parity with the `yzhao062/agent-config` source repo.
 #    Run the automated checker from the agent-config clone (needs both repos side by side):
 bash ../agent-config/scripts/check-parity.sh
 #    The script splits shared-core files into two categories:
@@ -85,7 +85,7 @@ bash ../agent-config/scripts/check-parity.sh
 #      anywhere-agents only: README.md, README.zh-CN.md, CHANGELOG.md, RELEASING.md, packages/,
 #        docs/ (hero, banner, RTD content), .readthedocs.yaml, mkdocs.yml,
 #        .github/workflows/{docs-strict-build.yml, package-smoke.yml}
-#      agent-config only: docs/anywhere-agents.md and other private docs, reference-skills/,
+#      agent-config only: docs/anywhere-agents.md and other maintainer docs, reference-skills/,
 #        MIGRATIONS.md, private-only skills (bibref-filler, bibref-verify, figure-prompt-builder),
 #        scripts/check-parity.sh itself (maintainer-only tool).
 
@@ -98,7 +98,7 @@ bash ../agent-config/scripts/check-parity.sh
 #    The shared-core files that need Linux validation (scripts/guard.py, scripts/session_bootstrap.py,
 #    tests/test_guard.py, bootstrap/bootstrap.sh) are byte-identical between agent-config and
 #    anywhere-agents, so cloning EITHER repo on Spark and running its test suite validates the
-#    code that will ship in both. Using the private agent-config clone is convenient because it
+#    code that will ship in both. Using the agent-config clone is convenient because it
 #    is where the shared-core Python tests live (anywhere-agents inherits the identical tests
 #    via cross-repo parity check #5 above).
 ssh yzhao062@spark-37f2.local '

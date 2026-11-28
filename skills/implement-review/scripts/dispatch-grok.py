@@ -252,8 +252,20 @@ def staged_paths_edited_since(cwd: Path) -> Optional[list[str]]:
     Same rule as dispatch-gemini.py (anywhere-agents#57): `--no-renames`
     because rename detection prints only the destination, and untracked paths
     because a staged deletion or rename whose old path is recreated leaves
-    that path untracked, where `git diff` cannot see it.
+    that path untracked, where `git diff` cannot see it. Every query runs at
+    the repository root, because `git ls-files` paths are relative to the
+    working directory and `git diff` paths are not (anywhere-agents#71).
     """
+    top = subprocess.run(
+        ["git", "rev-parse", "--show-cdup"],
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if top.returncode != 0:
+        return None
+    cwd = cwd / os.fsdecode(top.stdout).rstrip("\r\n")
     staged = subprocess.run(
         ["git", "diff", "--cached", "--name-only", "--no-renames", "-z"],
         cwd=cwd,

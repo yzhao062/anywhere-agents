@@ -85,7 +85,7 @@ unset PRUN_MONITOR_REEXEC
 
 if [ "$#" -lt 1 ]; then
     echo "monitor: need at least one <state-dir>" >&2
-    echo "Usage: monitor.sh <state-dir> [<state-dir> ...]" >&2
+    echo "Usage: bash monitor.sh <state-dir> [<state-dir> ...]" >&2
     echo "MONITOR-EVENT usage-error"
     exit 2
 fi

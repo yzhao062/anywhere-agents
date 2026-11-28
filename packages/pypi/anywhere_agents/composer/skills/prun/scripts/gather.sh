@@ -19,7 +19,7 @@
 # index so duplicate paths in the list are handled.
 #
 # Usage:
-#   gather.sh <result-file> [<result-file> ...]
+#   bash gather.sh <result-file> [<result-file> ...]
 #
 # Env:
 #   AGENT_CONFIG_GATHER_TIMEOUT  override timeout in seconds (default 3600)
@@ -90,7 +90,7 @@ fi
 
 unset PRUN_GATHER_REEXEC
 
-[ $# -ge 1 ] || { echo "usage: gather.sh <result-file> [<result-file> ...]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: bash gather.sh <result-file> [<result-file> ...]" >&2; exit 2; }
 
 TIMEOUT="${AGENT_CONFIG_GATHER_TIMEOUT:-3600}"
 POLL="${PRUN_GATHER_POLL:-5}"

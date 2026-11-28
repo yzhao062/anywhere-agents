@@ -9,6 +9,10 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 
 ## [Unreleased]
 
+_No unreleased changes queued._
+
+## [0.12.0] — 2026-11-28
+
 ### Changed
 
 - **An agent does what was asked and says so when it does not.** `AGENTS.md` § Talking to the User says an agent adds no guard, fallback, retry, special case, or caveat that neither the request nor an observed failure calls for. Each departure from the request opens the reply, after any required banner, as a bold line with what was asked, what was done, and why, since a log, code comment, commit message, or worker's report does not tell the user. Writing Defaults add that each number a run produced is taken from its output file or command. An audit of five experiment sessions found five cases of incomplete or premature disclosure, and six cases in which the primary agent reported figures or causes without checking them against their source; three of those six reached a pushed version.
@@ -17,7 +21,10 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 
 ### Fixed
 
-- **The composer now removes old pack cache entries after a successful compose.** On one machine, 974 obsolete `.agent-config/cache/<key>/<commit>` slots used 19.7 GB across 27 repositories, because nothing removed them. Under the repo lock, the composer keeps each pack's resolved commit and latest known head and removes unreferenced slots at least 24 hours old, then empty key directories. Cleanup pauses if any update is skipped or deferred, or if a pending update file or staging directory remains. It also requires a readable lock that names at least one cache slot. Cleanup skips linked key and slot directories and stops if it finds a link or Windows junction at the cache root or its parent. Each cache belongs to one checkout. A cache directory linked into a second checkout is unsupported, because the owning checkout evicts by its own lock alone. Removal errors produce a warning. The helpers live in `scripts/packs/source_fetch.py`; tests are in `tests/test_pack_cache_eviction.py`.
+- **A same-second Agy review is no longer rejected as stale.** `dispatch-gemini.py` waits out the dispatch second before it writes the review candidate. Previously, a review written during the dispatch second failed the freshness check in Check 2 and `await-review.py`, because the rename that publishes it keeps the write's mtime (#59).
+- **The staged-drift guard works from a subdirectory.** `dispatch-gemini.py` and `dispatch-grok.py` now run their git queries at the repository root. From a subdirectory, `git ls-files` printed paths relative to it and searched only below it, so they never met the root-relative staged paths and drift passed silently (#71).
+- **`prun` commands run through `bash`.** The `prun` docs and the usage text of `gather.sh`, `monitor.sh`, and `dispatch-task.sh` invoke each script with `bash`. A consumer receives the scripts without the execute bit, so the bare form exited 126 (#47).
+- **The composer now removes old pack cache entries after a successful compose.** On one machine, 974 obsolete `.agent-config/cache/<key>/<commit>` slots used 19.7 GB across 27 repositories, because nothing removed them. Under the repo lock, the composer keeps each pack's resolved commit and latest known head and removes unreferenced slots at least 24 hours old, then empty key directories. Cleanup pauses if any update is skipped or deferred, or if a pending update file or staging directory remains. It also requires a readable lock that names at least one cache slot. Cleanup skips linked key and slot directories and stops if it finds a link or Windows junction at the cache root or its parent. Each cache belongs to one checkout. A cache directory linked into a second checkout is unsupported, because the owning checkout evicts by its own lock alone. Removal errors produce a warning. `pack add` now holds the repository lock while it fetches and reads the manifest, and exits with status 10 before fetching when the lock times out. The helpers live in `scripts/packs/source_fetch.py`; tests are in `tests/test_pack_cache_eviction.py`.
 
 ## [0.11.0] — 2026-11-26
 
@@ -1425,7 +1432,8 @@ Initial public release. The sanitized downstream of the author's private daily-d
 - **Medium** — README / CHANGELOG / hero overstated the guard hook's scope by listing `rm -rf` alongside Git/GitHub commands. Corrected to distinguish guard-covered commands from settings-based permission prompts.
 - **Low** — Trailing whitespace in `AGENTS.md`; `docs/hero.html` external avatar URL (vendored to `docs/avatar.jpg` for reproducibility). Both fixed.
 
-[Unreleased]: https://github.com/yzhao062/anywhere-agents/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/yzhao062/anywhere-agents/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.8.0...v0.9.0

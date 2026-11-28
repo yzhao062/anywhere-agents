@@ -432,6 +432,16 @@ def staged_paths_edited_since(cwd: Path) -> tuple[list[str], str]:
     why only the intersection counts. Returns the drifted paths, or a diagnostic
     when git could not answer. See anywhere-agents#57.
     """
+    # Every query runs at the repository root. `git ls-files` prints paths
+    # relative to its working directory and searches only below it, while
+    # `git diff` prints root-relative paths, so from a subdirectory the sets
+    # below would not meet (anywhere-agents#71).
+    top = git_output(cwd, "rev-parse", "--show-cdup")
+    if top.returncode != 0:
+        return [], top.stderr.strip() or (
+            f"git rev-parse --show-cdup exited {top.returncode}"
+        )
+    cwd = cwd / top.stdout.rstrip("\r\n")
     # --no-renames because rename detection prints only the destination. A
     # staged `git mv a b` then reports `b` alone, so recreating `a` in the
     # working tree leaves it untracked and outside the staged set, and the
@@ -813,9 +823,12 @@ def publish_review(
         f".{expected_path.name}.dispatch-gemini-{os.getpid()}-{nonce}.tmp"
     )
     try:
-        candidate.write_bytes(payload)
+        # Wait out the dispatch second before the write: the rename keeps the
+        # candidate's mtime, and freshness needs int(mtime) > dispatch_time
+        # (anywhere-agents#59).
         while int(time.time()) <= dispatch_time:
             time.sleep(0.05)
+        candidate.write_bytes(payload)
         os.replace(candidate, expected_path)
     except OSError as exc:
         try:

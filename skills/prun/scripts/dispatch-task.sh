@@ -145,14 +145,14 @@ while [ $# -gt 0 ]; do
         --unit-id)     _need_val "$#" --unit-id; UNIT_ID="$2"; shift 2 ;;
         *)
             echo "dispatch-task: unknown argument: $1" >&2
-            echo "Usage: dispatch-task.sh --prompt-file <path> --result-file <path> --unit-id <id>" >&2
+            echo "Usage: bash dispatch-task.sh --prompt-file <path> --result-file <path> --unit-id <id>" >&2
             exit 2 ;;
     esac
 done
 
 if [ -z "$PROMPT_FILE" ] || [ -z "$RESULT_FILE" ] || [ -z "$UNIT_ID" ]; then
     echo "dispatch-task: missing required argument" >&2
-    echo "Usage: dispatch-task.sh --prompt-file <path> --result-file <path> --unit-id <id>" >&2
+    echo "Usage: bash dispatch-task.sh --prompt-file <path> --result-file <path> --unit-id <id>" >&2
     exit 2
 fi
 
