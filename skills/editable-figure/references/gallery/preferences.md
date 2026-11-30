@@ -2,6 +2,16 @@
 
 Initial feedback was recorded on 2026-09-25; later additions carry their own dates. The Chinese statements below preserve the author's meaning; the design implications are agent interpretations. Stable numbers match the [visual gallery](index.html). These preferences were collected from overview figures for papers and proposals; apply relevant dimensions to other explanatory figures by role.
 
+## Cross-figure preference, 2026-11-29
+
+Yue Zhao on Sui: “现在的生成很容易矫枉过正，好的 figure 肯定是 visual 和文字的结合，现在很容易走入极端，dense 的文字或者 flashy 的 visuals。这个也得平衡进去”
+
+**Design implication:** In the Sui drafts, an eight-row inventory preserved scope but made the research question hard to see. A key-release scene made one distinction visible but lost the broader contribution and evidence. Keep what works when revising either extreme.
+
+Yue Zhao on the first Sui concept set: “我现在回来看第一轮的 sui 也挺 diverse 的” “图的模式很大胆多变”
+
+**Design implication:** The map, evidence stack, matrix, auditor’s view, and decision tree offered different ways into the same research question. Preserve that breadth in first-round exploration. A dense passage can be simplified within the chosen composition. These five forms are examples from Sui.
+
 ## 01 NSF FIRE
 
 **作者反馈：** 底部真实的火和路体现了 proposal 的核心，很吸引人；上面呈现技术细节。整体多样化、色彩丰富。
