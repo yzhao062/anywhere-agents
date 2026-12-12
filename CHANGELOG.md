@@ -9,7 +9,9 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 
 ## [Unreleased]
 
-_No unreleased changes queued._
+### Fixed
+
+- Restored the Grok quota display on Grok CLI 2.0.15. The probe reads account usage and falls back to billing when an older CLI reports an unknown method.
 
 ## [0.12.0] — 2026-11-28
 

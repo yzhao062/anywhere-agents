@@ -34,9 +34,9 @@ Data sources:
   - Grok (only when grok is installed, on macOS and Linux):
     ~/.claude/grok-plan-cache.json
     (override via GROK_PLAN_CACHE), populated by `--refresh-grok`, which runs
-    `grok agent --no-leader stdio` and sends ACP `initialize` and the
-    `_x.ai/billing` extension request: the plan meter the TUI /usage panel
-    shows (credit usage percent and current period), with no session and no
+    `grok agent --no-leader stdio` and sends ACP `initialize` and
+    `_x.ai/account/usage` (formerly `_x.ai/billing`) for the meter the TUI
+    shows (usage percentage and reset time), with no session and no
     model call. The same lock, attempt timestamp, and TTL as Agy apply, and a
     reading whose period has ended is not shown.
 
@@ -368,33 +368,50 @@ def _iso_epoch(value):
 
 
 def _grok_plan(result):
-    """The plan meter from an `_x.ai/billing` result, or None when it lacks a
+    """The plan meter from either ACP usage response, or None when it lacks a
     usable percentage or period end. Without the end, a reading from a past
     period could not be told apart from a current one."""
     if not isinstance(result, dict):
         return None
-    config = result.get("config")
-    if not isinstance(config, dict):
-        return None
-    used = config.get("creditUsagePercent")
+    if result.get("kind") == "planUsage":
+        used = result.get("usedPercent")
+        reset = result.get("resetsAtMs")
+        if isinstance(reset, bool) or not isinstance(reset, (int, float)):
+            return None
+        if not math.isfinite(reset):
+            return None
+        end = reset / 1000
+        start = None
+        period = result.get("period")
+        period_type = "USAGE_PERIOD_TYPE_" + period.upper() if isinstance(period, str) and period else ""
+        source = "x.ai/account/usage"
+        tier = result.get("plan")
+    else:
+        config = result.get("config")
+        if not isinstance(config, dict):
+            return None
+        used = config.get("creditUsagePercent")
+        period = config.get("currentPeriod")
+        period = period if isinstance(period, dict) else {}
+        end = _iso_epoch(period.get("end") or config.get("billingPeriodEnd"))
+        start = _iso_epoch(period.get("start") or config.get("billingPeriodStart"))
+        period_type = str(period.get("type") or "")
+        source = "x.ai/billing"
+        tier = result.get("subscription_tier")
     if isinstance(used, bool) or not isinstance(used, (int, float)):
         return None
     if not math.isfinite(used) or used < 0:
         return None
-    period = config.get("currentPeriod")
-    period = period if isinstance(period, dict) else {}
-    end = _iso_epoch(period.get("end") or config.get("billingPeriodEnd"))
     if end is None:
         return None
     plan = {
+        "source": source,
         "used_percent": float(used),
         "period_end": end,
-        "period_type": str(period.get("type") or ""),
+        "period_type": period_type,
     }
-    start = _iso_epoch(period.get("start") or config.get("billingPeriodStart"))
     if start is not None:
         plan["period_start"] = start
-    tier = result.get("subscription_tier")
     if isinstance(tier, str) and tier:
         plan["tier"] = tier
     return plan
@@ -442,7 +459,7 @@ def _grok_billing(executable):
     """Ask Grok's agent for the plan meter that the TUI /usage panel shows.
 
     `grok agent --no-leader stdio` speaks ACP, JSON-RPC over lines. After
-    `initialize`, the `_x.ai/billing` extension request returns the plan's
+    `initialize`, the account usage request returns the plan's
     credit usage and current period without opening a session or calling a
     model. The whole exchange is bounded: at the deadline the process group
     is killed. Returns the request's result object, or None.
@@ -478,6 +495,8 @@ def _grok_billing(executable):
     pump.start()
     deadline = time.monotonic() + GROK_PLAN_TIMEOUT_SECONDS
 
+    unsupported = object()
+
     def _call(request_id, method, params):
         proc.stdin.write(json.dumps({
             "jsonrpc": "2.0", "id": request_id, "method": method, "params": params,
@@ -504,13 +523,20 @@ def _grok_billing(executable):
                 and "method" not in message
                 and message.get("id") == request_id
             ):
+                error = message.get("error")
+                if isinstance(error, dict) and error.get("code") == -32601:
+                    return unsupported
                 result = message.get("result")
                 return result if isinstance(result, dict) else None
 
     try:
-        if _call(1, "initialize", {"protocolVersion": 1, "clientCapabilities": {}}) is None:
+        init = _call(1, "initialize", {"protocolVersion": 1, "clientCapabilities": {}})
+        if not isinstance(init, dict):
             return None
-        return _call(2, "_x.ai/billing", {})
+        result = _call(2, "_x.ai/account/usage", {})
+        if result is unsupported:
+            result = _call(3, "_x.ai/billing", {})
+        return result if isinstance(result, dict) else None
     except (OSError, ValueError):
         return None
     finally:
@@ -569,7 +595,6 @@ def _refresh_grok_cache(force=False):
             return 1
         cached = {
             "version": GROK_PLAN_CACHE_VERSION,
-            "source": "x.ai/billing",
             "cached_at": time.time(),
         }
         cached.update(plan)

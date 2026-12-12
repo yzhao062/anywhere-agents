@@ -1064,6 +1064,11 @@ FAKE_GROK_ACP = textwrap.dedent(
         method, rid = request.get("method"), request.get("id")
         if method == "initialize":
             reply = {"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1}}
+        elif method == "_x.ai/account/usage" and mode == "current":
+            reply = {"jsonrpc": "2.0", "id": rid, "result": {
+                "kind": "planUsage", "plan": "Super", "period": "weekly",
+                "usedPercent": 2.0, "resetsAtMs": int(time.time() + 86400) * 1000,
+            }}
         elif method == "_x.ai/billing" and mode == "ok":
             reply = {"jsonrpc": "2.0", "id": rid, "result": {
                 "config": {
@@ -1128,6 +1133,25 @@ class TestGrokPlan(unittest.TestCase):
         if not self.log.is_file():
             return []
         return [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines()]
+
+    def test_current_grok_account_usage(self):
+        os.environ["FAKE_GROK_MODE"] = "current"
+        self.assertEqual(agent_quota._refresh_grok_cache(force=True), 0)
+        cached = json.loads(self.cache.read_text(encoding="utf-8"))
+        self.assertEqual(cached["source"], "x.ai/account/usage")
+        self.assertIn("Grok [Super] · 7d 98%", statusline.grok_segment(compact=False))
+        self.assertAlmostEqual(cached["period_end"], time.time() + 86400, delta=5)
+        self.assertIn("gk 7d98%", statusline.grok_segment(compact=True))
+        self.assertIn("Super", agent_quota.grok_row())
+
+    def test_current_grok_response_fields(self):
+        reply = {"kind": "planUsage", "usedPercent": 2.0, "resetsAtMs": 1797459131846.0}
+        plan = agent_quota._grok_plan(reply)
+        self.assertEqual(plan["period_type"], "")
+        self.assertEqual(plan["period_end"], 1797459131.846)
+        for reset in (None, "soon", True, float("inf")):
+            with self.subTest(reset=reset):
+                self.assertIsNone(agent_quota._grok_plan(dict(reply, resetsAtMs=reset)))
 
     def test_a_refresh_caches_the_plan_meter_and_both_readouts_show_it(self):
         self.assertEqual(agent_quota._refresh_grok_cache(force=True), 0)
