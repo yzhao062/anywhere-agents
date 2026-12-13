@@ -869,6 +869,18 @@ class MatchesTests(unittest.TestCase):
         self.assertEqual(compare("grok", "grok-4.7", "high", "grok-4.7-build", "low"), "mismatch")
         self.assertEqual(compare("grok", "grok-4.7", "high", "grok-4.7-build", None), "unknown")
 
+    def test_grok_effort_slug_reported_as_base_id_is_unknown(self) -> None:
+        compare = agent_models.compare
+        self.assertEqual(compare("grok", "grok-4.7-high-fast", "high", "grok-4.7", None), "unknown")
+        self.assertEqual(compare("grok", "grok-4.7-high-fast", "high", "grok-4.7", "high"), "unknown")
+        self.assertEqual(compare("grok", "grok-4.7-medium", "medium", "grok-4.7", None), "unknown")
+        self.assertEqual(compare("grok", "grok-4.7-xhigh-fast", "xhigh", "grok-4.7", None), "unknown")
+        self.assertEqual(compare("grok", "grok-4.7-high-fast", "high", "grok-4.7-high-fast", "high"), "ok")
+        self.assertEqual(compare("grok", "grok-4.7-high-fast", "high", "grok-4.7", "low"), "mismatch")
+        self.assertEqual(compare("grok", "grok-4.7-high-fast", "high", "grok-4.6", None), "mismatch")
+        self.assertEqual(compare("grok", "grok-4.7-high-fast", "high", "grok-4.7-low-fast", None), "mismatch")
+        self.assertEqual(compare("grok", "grok-4.7-medium", "medium", "grok-4.7-medium-build", "medium"), "mismatch")
+
 
 class ActualReaderTests(unittest.TestCase):
     def test_claude_actual_reads_every_assistant_record(self) -> None:

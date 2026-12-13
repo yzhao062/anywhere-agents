@@ -12,6 +12,7 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 ### Fixed
 
 - Restored the Grok quota display on Grok CLI 2.0.15. The probe reads account usage and falls back to billing when an older CLI reports an unknown method.
+- `/vet` Grok reviews and `prun` Grok units run again on Grok CLI 2.0, which refused the former registry id `grok-4.7-build-fast`. Grok 2.0 ids carry the effort and the fast tier, so the Grok rows in `user/agent-models.json` use `grok-4.7-high-fast`, and `grok-4.7-medium-fast` for the worker and prun-worker roles. Grok 2.0 reports only the base model, so `agent_models.py` records such a run as unverified instead of a mismatch.
 
 ## [0.12.0] — 2026-11-28
 

@@ -16,7 +16,7 @@
       "fallback_model": "gemini-4-hydrogen"
     },
     "grok": {
-      "model": "grok-4.7-build-fast",
+      "model": "grok-4.7-high-fast",
       "effort": "high"
     }
   },
@@ -48,7 +48,8 @@
         "fallback_model": null
       },
       "grok": {
-        "effort": "medium"
+        "effort": "medium",
+        "model": "grok-4.7-medium-fast"
       }
     },
     "prun-worker": {
@@ -62,7 +63,8 @@
         "effort": "medium"
       },
       "grok": {
-        "effort": "medium"
+        "effort": "medium",
+        "model": "grok-4.7-medium-fast"
       },
       "claude": {
         "model": "sonnet"

@@ -1290,8 +1290,15 @@ def compare(family: str, expected_model: str, expected_effort: str | None,
             model_ok = have[:2] == want[:2] and (None in (want[2], have[2]) or have[2] == want[2])
             tier_missing = want[2] is not None and have[2] is None
     elif family == "grok":
-        model_ok = actual_model == expected_model or (
-            not expected_model.endswith(("-build", "-fast"))
+        # Grok 2.0 takes the effort and the fast tier in the id
+        # (<base>-<effort>-fast) and reports only <base>, which confirms the
+        # model but neither the effort nor the tier.
+        base = re.sub(r"-(?:%s)(?:-fast)?$" % "|".join(EFFORTS["grok"]), "", expected_model)
+        stripped = base != expected_model
+        tier_missing = stripped and actual_model == base
+        model_ok = actual_model == expected_model or tier_missing or (
+            not stripped
+            and not expected_model.endswith(("-build", "-fast"))
             and actual_model == f"{expected_model}-build"
         )
     else:
