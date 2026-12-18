@@ -1181,6 +1181,15 @@ def agy_actual(log_text: str) -> tuple | None:
     return (slug, key[2] if key else None)
 
 
+def grok_cli_model(model: str, version: str) -> str:
+    """CLI 1.x selects fast builds by id and takes effort separately."""
+    if re.match(r"^grok(?:-cli)?\s+v?1\.", version.strip(), re.I):
+        match = re.fullmatch(r"(grok-\d+(?:\.\d+)+)-(?:low|medium|high|xhigh)-fast", model)
+        if match:
+            return match[1] + "-build-fast"
+    return model
+
+
 def grok_home_path() -> Path:
     """The Grok home the dispatchers' login and budget checks use, with a
     leading ~ in GROK_HOME expanded the same way."""
@@ -1415,11 +1424,17 @@ def cmd_verify(args: argparse.Namespace) -> int:
                         GROK_CURSOR_MCPS_ENABLED="false",
                         GROK_DISABLE_AUTOUPDATER="1",
                     )
+                    grok_bin = os.environ.get("GROK_BIN", "grok")
+                    version = subprocess.run(
+                        [grok_bin, "--version"], cwd=scratch, env=grok_env,
+                        capture_output=True, text=True, timeout=15,
+                    )
+                    expect_model = grok_cli_model(expect_model, version.stdout)
                     run = subprocess.run(
                         [
-                            os.environ.get("GROK_BIN", "grok"), "-p", "Reply OK",
+                            grok_bin, "-p", "Reply OK",
                             "--output-format", "json", "--no-auto-update",
-                            "-m", want["model"], "--effort", want["effort"],
+                            "-m", expect_model, "--effort", want["effort"],
                         ],
                         cwd=scratch, env=grok_env, capture_output=True, text=True,
                         timeout=300, stdin=subprocess.DEVNULL,

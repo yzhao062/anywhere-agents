@@ -857,6 +857,16 @@ class MatchesTests(unittest.TestCase):
         self.assertFalse(agent_models.matches("agy", "gemini-9-test", "high", "gemini-9-test-low", "low"))
         self.assertFalse(agent_models.matches("agy", "gemini-9-test", "high", "not-a-slug", "high"))
 
+    def test_grok_cli_fast_ids_depend_on_major_version(self) -> None:
+        select = agent_models.grok_cli_model
+        for effort in ("high", "medium"):
+            model = f"grok-4.7-{effort}-fast"
+            self.assertEqual(select(model, "grok 1.0.112 (stable)"), "grok-4.7-build-fast")
+            for version in ("grok 2.0.15", "unknown"):
+                self.assertEqual(select(model, version), model)
+        for model in ("grok-4.7-build-fast", "grok-4.7-high", "custom-high-fast"):
+            self.assertEqual(select(model, "grok 1.0.112"), model)
+
     def test_grok_matches_build_variant_and_rejects_build_fast_in_either_direction(self) -> None:
         compare = agent_models.compare
         self.assertEqual(compare("grok", "grok-4.7", "high", "grok-4.7", "high"), "ok")
@@ -1595,6 +1605,8 @@ class DoctorTests(TempRegistryCase):
         grok_calls = []
 
         def fake_grok_run(cmd, **kwargs):
+            if cmd == ["grok", "--version"]:
+                return subprocess.CompletedProcess(cmd, 0, stdout="grok 2.0.15", stderr="")
             grok_calls.append((cmd, kwargs))
             payload = json.dumps({
                 "stopReason": "end_turn",

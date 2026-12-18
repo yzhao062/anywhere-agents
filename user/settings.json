@@ -20,8 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/guard.py\"",
-            "statusMessage": "Checking for compound cd, push, publish, and disk-wipe commands..."
+            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/guard.py\""
           }
         ]
       },
@@ -30,8 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/guard.py\"",
-            "statusMessage": "Checking PowerShell auto-allow patterns..."
+            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/guard.py\""
           }
         ]
       },
@@ -40,8 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/guard.py\"",
-            "statusMessage": "Checking prose writes for banned AI-tell words..."
+            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/guard.py\""
           }
         ]
       }
@@ -51,8 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/session_bootstrap.py\"",
-            "statusMessage": "Running anywhere-agents bootstrap if present..."
+            "command": "\"$HOME/.claude/hooks/_python\" \"$HOME/.claude/hooks/session_bootstrap.py\""
           }
         ]
       }

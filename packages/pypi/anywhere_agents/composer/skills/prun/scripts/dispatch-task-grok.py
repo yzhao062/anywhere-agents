@@ -303,7 +303,7 @@ def check_login_preflight(child_env: dict[str, str]) -> str:
 
 def record_grok_version(
     executable: str, state_dir: Path, child_env: dict[str, str]
-) -> None:
+) -> str:
     version_text = "unknown"
     try:
         result = subprocess.run(
@@ -328,6 +328,7 @@ def record_grok_version(
         )
     except OSError:
         pass
+    return version_text
 
 
 def descendant_pids(root_pid: int) -> list[int]:
@@ -870,6 +871,9 @@ def main(argv: list[str] | None = None) -> int:
     (state_dir / "python-interpreter").write_text(
         f"{Path(sys.executable).resolve()}\n", encoding="utf-8"
     )
+    version = record_grok_version(executable, state_dir, child_env)
+    if "GROK_DISPATCH_MODEL" not in os.environ:
+        model = resolver_module.grok_cli_model(model, version)
     (state_dir / "model").write_text(f"{model}\n", encoding="utf-8")
     if dropped_env:
         (state_dir / "env-withheld").write_text(
@@ -887,8 +891,6 @@ def main(argv: list[str] | None = None) -> int:
             result_path, args.unit_id, login_error, tail_path, stderr_path, nonce
         )
         return fail(login_error, 70)
-
-    record_grok_version(executable, state_dir, child_env)
 
     relay = build_prompt(original, args.unit_id)
     relay_path = state_dir / "prompt-relay"

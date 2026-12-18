@@ -1126,13 +1126,15 @@ def dispatch(argv: list[str], cleanup: contextlib.ExitStack) -> int:
     (state_dir / "python-interpreter").write_text(
         f"{sys.executable}\n", encoding="utf-8"
     )
+    child_env = build_child_env()
+    record_grok_version(executable, state_dir, child_env)
+    if model_source == "registry":
+        version = (state_dir / "grok-version").read_text(encoding="utf-8")
+        model = AGENT_MODELS.grok_cli_model(model, version)
     (state_dir / "review-model").write_text(
         f"model={model} source={model_source} effort={effort} effort_source={effort_source}\n",
         encoding="utf-8",
     )
-
-    child_env = build_child_env()
-    record_grok_version(executable, state_dir, child_env)
 
     # First and only stdout line: STATE-DIR <abs-path>
     sys.stdout.write(f"STATE-DIR {state_dir.resolve()}\n")
