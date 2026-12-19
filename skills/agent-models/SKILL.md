@@ -42,7 +42,8 @@ Facts that explain most surprises:
 - In Claude Code, `CLAUDE_CODE_EFFORT_LEVEL` outranks `/effort`, `--effort`, and the per-model `modelSettings` entry that `/effort` saves. A session reads it once at start, so a running session keeps its old effort until it is restarted.
 - A child `claude -p` inherits that variable from a Claude parent. `--setting-sources project,local` skips user settings but does not clear it.
 - `codex exec --ignore-user-config` drops the configured model and effort, so the dispatcher passes both again.
-- An Agy slug is a stem plus an effort tier. The registry holds the stem; the version floats.
+- An Agy slug is a stem plus an effort tier. The registry holds the stem; the version floats. Agy reports the model a run used by its display label, and that label can leave the version out, so `actual`, `verify`, and `doctor` match a label on its name words and tier.
+- `resolve --family grok` prints the model as the installed Grok CLI takes it, so a caller passes it to `-m` unchanged. Grok CLI 1.x selects a fast build by one id and takes the effort separately, where 2.x carries both in the id the registry holds. `show` keeps the registry's id.
 - Claude settings cannot persist the top effort level; the env entry carries it.
 - `sync` leaves the Codex model alone when `config.toml` sets a `model_provider` other than `openai`. It leaves the whole file alone, and says so, when it cannot check its own edit: a layout its line editor does not handle, or a Python before 3.11, which has no TOML parser. `doctor` still reports the drift. `AGENT_MODELS_SYNC=off` in the environment skips `sync`.
 

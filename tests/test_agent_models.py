@@ -312,10 +312,86 @@ class ResolveTests(TempRegistryCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn("families.grok", err)
         self.write_registry(fixture_with_grok(lambda d: d["roles"]["prun-worker"]["grok"].update(effort="medium")))
-        code, out, _ = run_main(["resolve", "--family", "grok", "--role", "reviewer"], self.env)
+        # resolve asks the Grok CLI for its version; this test asks no real one.
+        env = dict(self.env, GROK_BIN=str(self.dir / "no-grok"))
+        code, out, _ = run_main(["resolve", "--family", "grok", "--role", "reviewer"], env)
         self.assertEqual((code, out.strip()), (0, "grok-9-test high"))
-        code, out, _ = run_main(["resolve", "--family", "grok", "--role", "prun-worker"], self.env)
+        code, out, _ = run_main(["resolve", "--family", "grok", "--role", "prun-worker"], env)
         self.assertEqual((code, out.strip()), (0, "grok-9-test medium"))
+
+    def resolve_grok_on(self, version, argv: list) -> str:
+        """Output of `resolve --family grok --role reviewer` beside a CLI that
+        reports `version`, or beside none when it is None."""
+        ran = []
+
+        def fake_run(command, **kwargs):
+            ran.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout=version, stderr="")
+
+        with mock.patch.object(agent_models, "grok_binary", lambda: version and "grok-test"), \
+                mock.patch.object(agent_models.subprocess, "run", fake_run):
+            code, out, _ = run_main(["resolve", "--family", "grok", "--role", "reviewer"] + argv, self.env)
+        self.assertEqual(code, 0)
+        self.assertEqual(ran, [["grok-test", "--version"]] if version else [])
+        return out.strip()
+
+    def test_resolve_prints_the_grok_id_the_installed_cli_takes(self) -> None:
+        self.write_registry(fixture_with_grok(lambda d: d["families"]["grok"].update(model="grok-9.5-high-fast")))
+        old, new = "grok 1.0.116 (d45bc0d81417) [stable]", "grok 2.0.15"
+        self.assertEqual(self.resolve_grok_on(old, []), "grok-9.5-build-fast high")
+        self.assertEqual(self.resolve_grok_on(old, ["--field", "model"]), "grok-9.5-build-fast")
+        self.assertEqual(json.loads(self.resolve_grok_on(old, ["--json"]))["model"], "grok-9.5-build-fast")
+        # --json prints the whole row whatever --field says, so it converts too.
+        both = json.loads(self.resolve_grok_on(old, ["--json", "--field", "effort"]))
+        self.assertEqual((both["model"], both["effort"]), ("grok-9.5-build-fast", "high"))
+        self.assertEqual(self.resolve_grok_on(new, []), "grok-9.5-high-fast high")
+        self.assertEqual(self.resolve_grok_on(None, []), "grok-9.5-high-fast high")
+        # The registry views keep the registry's own id, and neither they nor
+        # an effort lookup ask the CLI.
+        with mock.patch.object(agent_models, "grok_binary", lambda: self.fail("asked for the CLI")):
+            code, out, _ = run_main(["show"], self.env)
+            effort = run_main(["resolve", "--family", "grok", "--role", "reviewer", "--field", "effort"], self.env)
+        self.assertEqual(code, 0)
+        self.assertIn("grok-9.5-high-fast", out)
+        self.assertNotIn("build-fast", out)
+        self.assertEqual((effort[0], effort[1].strip()), (0, "high"))
+
+    def test_grok_binary_is_the_one_a_caller_launches(self) -> None:
+        home = self.dir / "grok-home"
+        (home / "bin").mkdir(parents=True)
+        installed = home / "bin" / ("grok.exe" if os.name == "nt" else "grok")
+        installed.write_text("", encoding="utf-8")
+        named = self.dir / "named-grok"
+        named.write_text("", encoding="utf-8")
+        on_path = lambda name: "/on/path/grok" if name == "grok" else None  # noqa: E731
+        launched = []
+
+        def fake_run(command, **kwargs):
+            launched.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout="grok 1.0.116", stderr="")
+
+        with mock.patch.object(agent_models.shutil, "which", on_path):
+            with mock.patch.dict(os.environ, {"GROK_BIN": str(named), "GROK_HOME": str(home)}):
+                self.assertEqual(agent_models.grok_binary(), str(named.resolve()))
+            # A relative GROK_BIN reaches the launch as the file it names.
+            self.addCleanup(os.chdir, os.getcwd())
+            os.chdir(self.dir)
+            with mock.patch.dict(os.environ, {"GROK_BIN": "./named-grok"}), \
+                    mock.patch.object(agent_models.subprocess, "run", fake_run):
+                self.assertEqual(agent_models.grok_installed_model("grok-9.5-high-fast"), "grok-9.5-build-fast")
+            self.assertEqual(launched, [[str(named.resolve()), "--version"]])
+            # A bare name is the one on PATH, not a file of that name here.
+            (self.dir / "grok").write_text("", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"GROK_BIN": "grok"}):
+                self.assertEqual(agent_models.grok_binary(), str(Path("/on/path/grok").resolve()))
+            # GROK_BIN alone decides when it is set, even when it names nothing.
+            with mock.patch.dict(os.environ, {"GROK_BIN": str(self.dir / "absent"), "GROK_HOME": str(home)}):
+                self.assertIsNone(agent_models.grok_binary())
+            with mock.patch.dict(os.environ, {"GROK_BIN": "", "GROK_HOME": str(home)}):
+                self.assertEqual(agent_models.grok_binary(), str(Path("/on/path/grok").resolve()))
+        with mock.patch.object(agent_models.shutil, "which", lambda name: None):
+            with mock.patch.dict(os.environ, {"GROK_BIN": "", "GROK_HOME": str(home)}):
+                self.assertEqual(agent_models.grok_binary(), str(installed.resolve()))
 
     def test_the_advisor_inherits_nothing_from_the_family_row(self) -> None:
         # The fixture's claude family row names a model and an effort; neither
@@ -802,9 +878,15 @@ class AgySlugTests(unittest.TestCase):
         self.assertEqual(agent_models.family_key("gemini-4.1-argon-high"), key)
         self.assertEqual(agent_models.family_key("gemini-4-5-argon-high"), key)
         self.assertEqual(agent_models.family_key("gemini-4-argon"), ("gemini", ("argon",), None))
-        self.assertEqual(agent_models.family_key("claude-sonnet-9-high"), ("claude-sonnet", (), "high"))
+        self.assertEqual(agent_models.family_key("claude-sonnet-9-high"), ("claude", ("sonnet",), "high"))
         self.assertNotEqual(agent_models.family_key("gemini-4-flash-high"), key)
-        self.assertIsNone(agent_models.family_key("no-version-here"))
+        # Agy's label for a versioned slug can carry no version.
+        self.assertEqual(agent_models.family_key("gemini-argon-high"), key)
+        # A tier is the last part of the slug; before a version it is a name word.
+        self.assertEqual(agent_models.family_key("gemini-max-9"), ("gemini", ("max",), None))
+        self.assertEqual(agent_models.family_key("gemini-max-9-high"), ("gemini", ("max",), "high"))
+        for unreadable in ("Gemini Argon", "gemini_argon", "4-5", ""):
+            self.assertIsNone(agent_models.family_key(unreadable))
 
     def test_newest_in_family_floats_the_version_within_the_tier(self) -> None:
         available = [
@@ -856,6 +938,17 @@ class MatchesTests(unittest.TestCase):
         self.assertFalse(agent_models.matches("agy", "gemini-9-test", "high", "gemini-9-other-high", "high"))
         self.assertFalse(agent_models.matches("agy", "gemini-9-test", "high", "gemini-9-test-low", "low"))
         self.assertFalse(agent_models.matches("agy", "gemini-9-test", "high", "not-a-slug", "high"))
+
+    def test_agy_reads_a_name_without_a_version_as_the_same_family(self) -> None:
+        compare = agent_models.compare
+        self.assertEqual(compare("agy", "gemini-9-test-high", "high", "gemini-test-high", "high"), "ok")
+        self.assertEqual(compare("agy", "gemini-test-high", "high", "gemini-9-test-high", "high"), "ok")
+        self.assertEqual(compare("agy", "gemini-9-test-high", "high", "gemini-other-high", "high"), "mismatch")
+        self.assertEqual(compare("agy", "gemini-9-test-high", "high", "gemini-test-low", "low"), "mismatch")
+        self.assertEqual(compare("agy", "claude-sonnet-9-9-high", "high", "claude-sonnet-9.9-high", "high"), "ok")
+        self.assertEqual(compare("agy", "claude-sonnet-9-9-high", "high", "claude-opus-9.9-high", "high"), "mismatch")
+        self.assertEqual(compare("agy", "gemini-max-9", "high", "gemini-max-9-high", "high"), "ok")
+        self.assertEqual(compare("agy", "gemini-9-test-high", "high", "gemini-test-high-9", "high"), "mismatch")
 
     def test_grok_cli_fast_ids_depend_on_major_version(self) -> None:
         select = agent_models.grok_cli_model
@@ -1006,6 +1099,29 @@ class ActualReaderTests(unittest.TestCase):
                  "--expect-effort", "high"]
             )
             self.assertEqual((code, out.strip(), err), (0, "actual=gemini-9.2-test-high high status=ok", ""))
+
+    def test_cmd_actual_for_agy_accepts_a_label_that_names_no_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "agy.log"
+            log.write_text(
+                'Propagating selected model override to backend: label="Gemini Test (High)"\n',
+                encoding="utf-8",
+            )
+            base = ["--family", "agy", "--log-file", str(log), "--expect-effort", "high", "--expect-model"]
+            code, out, err = self.run_actual(base + ["gemini-9-test-high"])
+            self.assertEqual((code, out.strip(), err), (0, "actual=gemini-test-high high status=ok", ""))
+            code, out, err = self.run_actual(base + ["gemini-9-other-high"])
+            self.assertEqual((code, out.strip()), (0, "actual=gemini-test-high high status=mismatch"))
+            self.assertIn("MODEL-MISMATCH", err)
+
+    def test_an_agy_setting_without_a_version_is_still_the_registry_family(self) -> None:
+        row = agent_models.resolve("agy", "interactive", fixture())
+        state = agent_models.agy_family_state
+        self.assertEqual(state("Gemini Test (High)", row), "primary")
+        self.assertEqual(state("Gemini 9 Test (High)", row), "primary")
+        self.assertEqual(state("Gemini Fast (High)", row), "fallback")
+        self.assertEqual(state("Gemini Test (Low)", row), "other")
+        self.assertEqual(state("Gemini Other (High)", row), "other")
 
     def test_grok_home_expands_a_leading_tilde_like_the_dispatchers(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

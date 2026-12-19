@@ -17,6 +17,8 @@ Commands:
         Print "<model> <effort>" (or one field, or JSON). For agy the model is
         a family stem such as gemini-4-argon; --field slug gives the Agy slug
         (stem plus effort tier) that dispatchers float to the newest version.
+        For grok the model is the id the installed Grok CLI takes, which on
+        CLI 1.x is not the registry's.
     show [--json]
         Every family and role with its resolved model and effort.
     render [--check]
@@ -296,13 +298,23 @@ def newest_in_family(template: str, available: Iterable[str]) -> str:
 
 
 def family_key(slug: str) -> tuple | None:
-    """(name words, tier) of an Agy slug, ignoring the version."""
-    match = re.match(r"^([a-z]+(?:-[a-z]+)*)-\d+(?:[.-]\d+)*((?:-[a-z][a-z0-9]*)*)$", slug)
-    if not match:
+    """(first name word, other name words, tier) of an Agy slug.
+
+    The version is dropped, and a name that carries none reads the same way:
+    Agy can label the slug gemini-4-argon-high "Gemini Argon (High)".
+    """
+    parts = slug.split("-")
+    words = []
+    for part in parts:
+        if re.fullmatch(r"\d+(?:\.\d+)*", part):
+            continue
+        if not re.fullmatch(r"[a-z][a-z0-9]*", part):
+            return None
+        words.append(part)
+    if not words:
         return None
-    words = match.group(2).split("-")[1:]
-    tier = words.pop() if words and words[-1] in AGY_TIERS else None
-    return (match.group(1), tuple(words), tier)
+    tier = words.pop() if len(words) > 1 and parts[-1] in AGY_TIERS else None
+    return (words[0], tuple(words[1:]), tier)
 
 
 def display_to_slug(display: str) -> str:
@@ -1197,6 +1209,46 @@ def grok_home_path() -> Path:
     return Path(os.path.expanduser(home)) if home else Path.home() / ".grok"
 
 
+def grok_binary() -> str | None:
+    """The Grok CLI a caller launches: GROK_BIN alone when it is set,
+    otherwise grok on PATH, then the Grok home."""
+    override = os.environ.get("GROK_BIN", "").strip()
+    if override:
+        override = os.path.expanduser(override)
+        if os.path.dirname(override):
+            found = override if Path(override).is_file() else None
+        else:
+            # A bare command name is searched the way the shell that launches
+            # it searches, and is not first tried as a file in the current
+            # directory.
+            found = shutil.which(override)
+    else:
+        names = ("grok.exe", "grok.cmd", "grok") if os.name == "nt" else ("grok",)
+        homes = (grok_home_path(), Path.home() / ".grok")
+        found = shutil.which("grok") or next(
+            (base / "bin" / name for base in homes for name in names if (base / "bin" / name).is_file()),
+            None,
+        )
+    # Absolute, as dispatch-grok.py returns it.
+    return str(Path(found).resolve()) if found else None
+
+
+def grok_installed_model(model: str) -> str:
+    """The id the installed Grok CLI takes for a registry model, which is the
+    registry's own id when no CLI answers."""
+    exe = grok_binary()
+    if not exe:
+        return model
+    try:
+        version = subprocess.run(
+            [exe, "--version"], capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=15, check=False,
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return model
+    return grok_cli_model(model, version)
+
+
 def _grok_model_from_record(record: dict) -> str | None:
     for node in (record, record.get("session")):
         if not isinstance(node, dict):
@@ -1291,7 +1343,7 @@ def compare(family: str, expected_model: str, expected_effort: str | None,
     elif family == "agy":
         # The version floats, so the family words decide. A tier written in the
         # expected slug must not be contradicted; a report that names no tier
-        # leaves it unknown. A slug with no version is compared whole.
+        # leaves it unknown. A name that does not parse is compared whole.
         want, have = family_key(expected_model), family_key(actual_model)
         if want is None or have is None:
             model_ok = actual_model == expected_model
@@ -1469,6 +1521,10 @@ def cmd_resolve(args: argparse.Namespace) -> int:
     except RegistryError as exc:
         print(f"agent_models: {exc}", file=sys.stderr)
         return 2
+    if args.family == "grok" and (args.json or args.field in (None, "model")):
+        # A caller hands this model to the CLI as printed, and CLI 1.x does
+        # not list the registry's fast ids.
+        row = dict(row, model=grok_installed_model(row["model"]))
     if args.json:
         print(json.dumps(row))
     elif args.field:
