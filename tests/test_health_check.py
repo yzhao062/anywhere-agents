@@ -1,6 +1,6 @@
 """Tests for health-check.py + health-check.{sh,ps1} wrappers.
 
-Covers the 9 structural Health checks + 3 Substance heuristics defined in
+Covers the 11 structural Health checks + 3 Substance heuristics defined in
 skills/implement-review/references/health-check.md > Phase 2.0 prologue. The Python helper
 contains the real logic; the shell wrappers are exercised by smoke tests to
 confirm they delegate correctly.
@@ -1261,6 +1261,50 @@ class HealthCheckPython(unittest.TestCase):
             parsed = parse_output(result.stdout)
             self.assertEqual(parsed["check-9"][0], "WARN")
             self.assertIn("stall-periods", parsed["check-9"][1])
+
+    # ----- Check 11: model record -----
+    def check11(self, record: str | None) -> tuple[int, tuple[str, str]]:
+        """(exit code, check-11 line) for a state dir whose review-model holds `record`."""
+        with tempfile.TemporaryDirectory() as td:
+            td_path = Path(td)
+            review = td_path / "Review-Codex.md"
+            make_review(review)
+            state = make_state_dir(td_path)
+            if record is not None:
+                (state / "review-model").write_text(record, encoding="utf-8")
+            result = run_health_py(state, review)
+            return result.returncode, parse_output(result.stdout)["check-11"]
+
+    def test_check11_warns_on_a_recorded_model_mismatch_and_still_exits_zero(self) -> None:
+        request = "model=gemini-9-test-high source=registry effort=high effort_source=registry\n"
+        code, line = self.check11(request + "actual=gemini-test-low low status=mismatch\n")
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            line,
+            ("WARN", "model-mismatch requested=gemini-9-test-high/high actual=gemini-test-low/low"),
+        )
+        # The Claude dispatcher writes no effort_source, and a report can lack the effort.
+        code, line = self.check11("model=fable source=registry effort=high\nactual=claude-sonnet-9-9 - status=mismatch\n")
+        self.assertEqual((code, line), (0, ("WARN", "model-mismatch requested=fable/high actual=claude-sonnet-9-9/-")))
+
+    def test_check11_passes_a_matching_an_unverified_and_an_absent_record(self) -> None:
+        request = "model=gpt-9-test source=registry effort=low effort_source=registry\n"
+        for record, detail in (
+            (request + "actual=gpt-9-test low status=ok\n", "model-status=ok"),
+            (request + "actual=unknown status=unknown\n", "model-status=unknown"),
+            (request + "actual=grok-9 - status=unknown\n", "model-status=unknown"),
+            (request, "no-model-record"),
+            (None, "no-model-record"),
+        ):
+            with self.subTest(record=record):
+                self.assertEqual(self.check11(record), (0, ("PASS", detail)))
+
+    def test_check11_reads_the_last_run_in_the_record(self) -> None:
+        request = "model=gpt-9-test source=registry effort=low effort_source=registry\n"
+        retried = request + "actual=gpt-9-other low status=mismatch\nactual=gpt-9-test low status=ok\n"
+        self.assertEqual(self.check11(retried), (0, ("PASS", "model-status=ok")))
+        regressed = request + "actual=gpt-9-test low status=ok\nactual=gpt-9-other low status=mismatch\n"
+        self.assertEqual(self.check11(regressed)[1][0], "WARN")
 
     # ----- Check 10: verdict-verification contract -----
     def test_check10_accepts_all_supported_status_label_shapes(self) -> None:

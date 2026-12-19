@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""health-check.py -- 10 structural Health checks + 3 Substance heuristics.
+"""health-check.py -- 11 structural Health checks + 3 Substance heuristics.
 
 Cross-platform implementation invoked by health-check.sh / health-check.ps1
 wrappers. See skills/implement-review/references/health-check.md > Phase 2.0
@@ -299,6 +299,10 @@ VERIFICATION_NOTES_LABEL_RE = re.compile(
 
 
 BACKTICK_RUN_RE = re.compile(r"`+")
+# <state-dir>/review-model: the request on the first line, then one line per
+# run with what the reviewer's CLI reported.
+MODEL_REQUEST_RE = re.compile(r"^model=(\S+).*?\beffort=(\S+)", re.MULTILINE)
+MODEL_ACTUAL_RE = re.compile(r"^actual=(.*?)\s*\bstatus=(\w+)\s*$", re.MULTILINE)
 
 
 def code_span_bounds(text: str) -> list[tuple[int, int]]:
@@ -662,6 +666,32 @@ def emit_check_9(stall_warning_file: Path) -> None:
         emit("PASS", "check-9", "no-stall-warning")
 
 
+def emit_check_11(record_file: Path) -> None:
+    # ----- Check 11: the reviewer ran on the requested model and effort -----
+    # Every dispatcher records the comparison scripts/agent_models.py made. A
+    # mismatch used to reach only the dispatcher's stderr, where 26 Agy rounds
+    # from 2026-12-18 on recorded one and no coordinator saw it. An unknown
+    # status passes: a CLI that reports no effort leaves nothing to contradict.
+    try:
+        record = record_file.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        record = ""
+    runs = MODEL_ACTUAL_RE.findall(record)
+    if not runs:
+        emit("PASS", "check-11", "no-model-record")
+        return
+    reported, status = runs[-1]
+    if status != "mismatch":
+        emit("PASS", "check-11", f"model-status={status}")
+        return
+    request = MODEL_REQUEST_RE.search(record)
+    emit(
+        "WARN", "check-11", "model-mismatch",
+        "requested=" + ("/".join(request.groups()) if request else "unknown"),
+        "actual=" + "/".join(reported.split()),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv if argv is not None else sys.argv[1:])
 
@@ -830,6 +860,9 @@ def main(argv: list[str] | None = None) -> int:
             )
         else:
             emit("PASS", "check-10", "no-commit-verdict")
+
+    # ----- Check 11: model record -----
+    emit_check_11(state_dir / "review-model")
 
     # ----- Substance 1: time-to-completion floor -----
     prompt_chars = len(prompt_text)
