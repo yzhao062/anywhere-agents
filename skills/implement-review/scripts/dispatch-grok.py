@@ -330,6 +330,46 @@ def atomic_write(target: Path, content: str) -> None:
         raise
 
 
+# A state directory is named for its backend, its repository, the round, and
+# the dispatcher's own process id.
+STATE_DIR_NAME = re.compile(
+    r"implement-review-(?:claude|gemini|grok)-[0-9a-f]+-round\d+-(\d{1,9})-[^-]+"
+)
+
+
+def remove_orphan_snapshots() -> None:
+    """Delete each snapshot this user owns whose dispatcher process is gone
+    and whose state directory holds no `prompt-relay`.
+
+    A dispatcher that is killed never reaches its own removal: on 2026-12-18
+    one died during the export and left 3 GB behind. A state directory is
+    named for the process that made it, and every backend writes
+    `prompt-relay` after its export and before it starts a reviewer. A
+    reviewer can outlive a killed dispatcher and nothing here can see it, so a
+    snapshot whose state directory holds the relay stays. So does one under a
+    name that does not parse, behind a link, or with a process this one may
+    not signal.
+    """
+    if os.name == "nt":
+        # Signal 0 is no liveness probe on Windows.
+        return
+    for snapshot in Path(tempfile.gettempdir()).glob("implement-review-*/staged-snapshot"):
+        state_dir = snapshot.parent
+        named = STATE_DIR_NAME.fullmatch(state_dir.name)
+        if not named:
+            continue
+        try:
+            if state_dir.is_symlink() or state_dir.lstat().st_uid != os.geteuid():
+                continue
+            os.kill(int(named.group(1)), 0)
+        except ProcessLookupError:
+            # Read only now: a dispatcher that still ran could have written it.
+            if not (state_dir / "prompt-relay").exists():
+                shutil.rmtree(snapshot, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def prepare_snapshot(cwd: Path, state_dir: Path) -> Optional[tuple[Path, Path, str]]:
     """Export the Git index into <state-dir>/staged-snapshot.
 
@@ -1144,6 +1184,7 @@ def dispatch(argv: list[str], cleanup: contextlib.ExitStack) -> int:
     # the reviewer has exited. Left in place, one per reviewer per round filled
     # the temp volume. The rest of the state directory stays.
     cleanup.callback(shutil.rmtree, state_dir / "staged-snapshot", ignore_errors=True)
+    remove_orphan_snapshots()
     snapshot_info = prepare_snapshot(cwd, state_dir)
     if snapshot_info is None:
         sys.stderr.write(

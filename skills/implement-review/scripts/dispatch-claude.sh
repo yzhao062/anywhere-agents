@@ -427,6 +427,37 @@ DIFF_FILE="$STATE_DIR/staged-diff"
 GIT_DIFF_STDERR="$STATE_DIR/git-diff.stderr"
 VALIDATION_DIR="$(pwd)"
 STAGED_SNAPSHOT_DIR="$STATE_DIR/staged-snapshot"
+# Remove each snapshot this user owns whose dispatcher process is gone and
+# whose state directory holds no prompt-relay. A dispatcher that is killed
+# never reaches the removal that follows its reviewer: on 2026-12-18 one died
+# during the export and left 3 GB behind. A state directory is named for the
+# process that made it, and every backend writes prompt-relay after its
+# export and before it starts a reviewer. A reviewer can outlive a killed
+# dispatcher and nothing here can see it, so a snapshot whose state directory
+# holds the relay stays. So does one under a name that does not parse, behind
+# a link, or with a process this shell may not signal: only an answer that
+# ends in kill's own "No such process" counts as gone, since bash opens the
+# line with this script's path.
+ORPHAN_NAME_RE='^implement-review-(claude|gemini|grok)-[0-9a-f]+-round[0-9]+-([0-9]{1,9})-[^-]+$'
+for ORPHAN_SNAPSHOT in "$TMP_BASE"/implement-review-*/staged-snapshot; do
+    ORPHAN_STATE_DIR=${ORPHAN_SNAPSHOT%/staged-snapshot}
+    if [ -L "$ORPHAN_STATE_DIR" ] || [ ! -O "$ORPHAN_STATE_DIR" ] \
+        || [ ! -d "$ORPHAN_SNAPSHOT" ] || [ -L "$ORPHAN_SNAPSHOT" ]; then
+        continue
+    fi
+    if ! [[ "${ORPHAN_STATE_DIR##*/}" =~ $ORPHAN_NAME_RE ]]; then
+        continue
+    fi
+    case "$( (export LC_ALL=C; kill -0 "${BASH_REMATCH[2]}") 2>&1 )" in
+        *") - No such process")
+            # Read only now: a dispatcher that still ran could have written it.
+            if [ ! -e "$ORPHAN_STATE_DIR/prompt-relay" ]; then
+                rm -rf -- "$ORPHAN_SNAPSHOT"
+            fi
+            ;;
+    esac
+done
+
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     if ! git diff --cached --no-ext-diff > "$DIFF_FILE" 2> "$GIT_DIFF_STDERR"; then
         printf '%s\n' "dispatch-claude: git diff --cached failed; see state-dir/git-diff.stderr" > "$DIFF_FILE"

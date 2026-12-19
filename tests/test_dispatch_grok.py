@@ -39,6 +39,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+from unittest import mock
 
 import tests._quiet_spawn  # noqa: F401
 
@@ -47,6 +48,55 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DISPATCH_PY = (
     REPO_ROOT / "skills" / "implement-review" / "scripts" / "dispatch-grok.py"
 )
+
+
+def setUpModule() -> None:
+    """A dispatcher sweeps dead dispatchers' snapshots out of its temp root,
+    so the ones these tests start, in a subprocess or in this process, get a
+    temp root of their own. Windows has no sweep."""
+    if os.name == "nt":
+        return
+    temp_root = tempfile.mkdtemp(prefix="dispatch-tests-")
+    unittest.addModuleCleanup(shutil.rmtree, temp_root, ignore_errors=True)
+    for patcher in (
+        mock.patch.dict(os.environ, {"TMPDIR": temp_root}),
+        mock.patch.object(tempfile, "tempdir", temp_root),
+    ):
+        patcher.start()
+        unittest.addModuleCleanup(patcher.stop)
+
+
+def plant_snapshots(temp_root: Path) -> dict[str, Path]:
+    """State directories with a snapshot each. Only `gone` is one a sweep may
+    remove:
+
+    gone      its dispatcher has exited, and it holds no prompt-relay
+    running   its dispatcher still runs (this process)
+    guarded   its dispatcher is process 1, which a test may not signal
+    launched  its dispatcher has exited, and it holds a prompt-relay
+    linked    a link to a directory elsewhere, under a dead dispatcher's name
+    unparsed  a name that carries no process id
+    """
+    finished = subprocess.Popen([sys.executable, "-c", "pass"])
+    finished.wait()
+    names = {
+        "gone": f"implement-review-claude-0a1b2c3d-round1-{finished.pid}-6baf9c74e9d93ba6",
+        "running": f"implement-review-grok-0a1b2c3d4e5f-round2-{os.getpid()}-uw4zo28s",
+        "guarded": "implement-review-gemini-0a1b2c3d-round3-1-0123456789abcdef",
+        "launched": f"implement-review-gemini-0a1b2c3d-round4-{finished.pid}-fedcba9876543210",
+        "linked": f"implement-review-claude-0a1b2c3d-round5-{finished.pid}-link",
+        "unparsed": "implement-review-gemini-notes",
+    }
+    planted = {key: temp_root / name for key, name in names.items()}
+    elsewhere = temp_root / "elsewhere"
+    for key, state_dir in planted.items():
+        target = elsewhere if key == "linked" else state_dir
+        (target / "staged-snapshot").mkdir(parents=True)
+        (target / "staged-snapshot" / "kept.txt").write_text("tracked\n", encoding="utf-8")
+        (target / "review-model").write_text("model=m effort=e\n", encoding="utf-8")
+    (planted["launched"] / "prompt-relay").write_text("review request\n", encoding="utf-8")
+    planted["linked"].symlink_to(elsewhere, target_is_directory=True)
+    return planted
 
 
 def break_snapshot_export(repo: Path, name: str) -> None:
@@ -726,6 +776,38 @@ class TestDispatchGrokSnapshotAndSuppliedInputs(DispatchGrokHarness):
         self.assertTrue(state_dir.is_dir())
         self.assertFalse((state_dir / "staged-snapshot").exists())
         self.assertFalse((self.record_dir / "cwd.txt").exists())
+
+    @unittest.skipIf(os.name == "nt", "signal 0 is no liveness probe on Windows")
+    def test_a_snapshot_left_before_the_reviewer_started_is_removed_at_the_next_dispatch(self) -> None:
+        """A dispatcher that is killed never reaches its own removal: on
+        2026-12-18 one died during the export and left 3 GB behind. The next
+        dispatch removes that snapshot, whichever backend made it, and keeps
+        the rest of its state directory. It keeps every snapshot that has a
+        dispatcher or a `prompt-relay`, one behind a link, and one under a
+        name that does not parse."""
+        with tempfile.TemporaryDirectory() as td:
+            temp_root = Path(td)
+            planted = plant_snapshots(temp_root)
+            proc, _ = self._run_dispatch(extra_env={"TMPDIR": str(temp_root)})
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            self.assertFalse((planted["gone"] / "staged-snapshot").exists())
+            self.assertTrue((planted["gone"] / "review-model").is_file())
+            for kept in ("running", "guarded", "launched", "linked", "unparsed"):
+                self.assertTrue((planted[kept] / "staged-snapshot" / "kept.txt").is_file(), kept)
+
+    @unittest.skipIf(os.name == "nt", "signal 0 is no liveness probe on Windows")
+    def test_a_state_directory_another_user_owns_keeps_its_snapshot(self) -> None:
+        """A shared temp root holds other users' state directories. The same
+        directory goes once the sweep runs as its owner."""
+        module = load_dispatch_module()
+        with tempfile.TemporaryDirectory() as td:
+            planted = plant_snapshots(Path(td))
+            with mock.patch.object(tempfile, "tempdir", td):
+                with mock.patch.object(os, "geteuid", return_value=os.geteuid() + 1):
+                    module.remove_orphan_snapshots()
+                self.assertTrue((planted["gone"] / "staged-snapshot" / "kept.txt").is_file())
+                module.remove_orphan_snapshots()
+                self.assertFalse((planted["gone"] / "staged-snapshot").exists())
 
     def test_worktree_and_index_remain_unchanged(self) -> None:
         before_diff = subprocess.check_output(
