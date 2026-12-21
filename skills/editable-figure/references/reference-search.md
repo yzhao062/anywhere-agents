@@ -1,20 +1,24 @@
 # Find references before choosing a composition
 
-For a new figure or substantial redesign, start with the author's [visual gallery](gallery/index.md) after understanding the source and before committing to a layout. Inspect relevant available images and use the confirmed preference dimensions. The primary task is a paper or proposal overview, usually Figure 1; plotting examples alone do not establish a preferred overview composition. Search related work when no gallery example matches the figure's role and type of contribution. Gallery examples mainly supply taste references. Reuse a relevant reference already inspected in the current task; a small correction to an accepted layout does not need another search.
+For a new figure or substantial redesign, start with the author's [visual gallery](gallery/index.md) after understanding the source and before committing to a layout. Inspect relevant available images and use the confirmed preference dimensions. The primary task is a paper or proposal overview, usually Figure 1; plotting examples alone do not establish a preferred overview composition. For new paper and proposal figures and substantial redesigns, search related papers before the first generator handoff even when the gallery covers the style. For proposals, use papers to inform the technical explanation and funded examples to frame the aims. Reuse a relevant reference already inspected in the current task; a small correction to an accepted layout does not need another search.
 
 ## Route by the requested document
 
 | Target | Search first | Inspect | Prefer |
 |---|---|---|---|
-| ML/AI paper | Relevant author-selected gallery examples, then related papers in NeurIPS, ICML, and ICLR when needed; use other leading field venues when appropriate | The actual first figure or matching method figure, its caption, and nearby introduction | Similar scientific contribution and figure purpose, with a clear problem, example, mechanism, or result |
+| Paper | Gallery plus related work in leading conferences and journals for the topic, study design, and figure role | The actual first figure or matching method figure, its caption, and nearby introduction | Similar scientific contribution and figure purpose, with a clear problem, example, mechanism, or result |
 | GitHub README | Relevant author-selected gallery examples, then current GitHub Trending in a relevant category and related active repositories when needed | The rendered README, actual hero/workflow asset, opening description, and quick start | A recognizable user benefit, honest input/output example, and readable composition at README width |
-| Proposal | The author's selected proposal examples, then the local awarded/funded collection and its indexes as needed | Overview or aim figure with surrounding narrative, funding context, and available editable source | A match to the figure's job and the author's preference; agency/program and audience provide additional context |
+| Proposal | Selected proposal examples and related papers, plus the local funded collection as needed | Overview or aim figure with surrounding narrative, funding context, and available editable source | A match to the figure's job and the author's preference; agency/program and audience provide additional context |
 
 ### Paper references
 
-Search with both topic and figure role, for example `agent evaluation benchmark ICLR overview figure` or `scientific machine learning framework ICML`. Prefer official proceedings and author-hosted originals. Confirm publication venue and year from the source when calling a paper accepted or published; an arXiv upload alone does not establish acceptance.
+Search by topic, study design, and figure role. Start with close baselines or related work from the manuscript, then look for comparable studies across leading conferences and journals in the relevant field. For an agent behavior experiment, search for controlled prompt comparisons and behavioral outcomes as well as agent papers. Prefer official proceedings, journal pages, and author-hosted originals. Confirm publication venue and year from the source when calling a paper accepted or published; an arXiv upload alone does not establish acceptance.
 
-Read the actual figure rather than inferring its content from the abstract. A first figure may be an example, architecture, or result plot, and those serve different purposes. Inspect its relation to the surrounding text. Record the page and figure number so another agent can find it again.
+Read the actual figure rather than inferring its content from the abstract. A first figure may be an example, architecture, or result plot, and those serve different purposes. Inspect its relation to the surrounding text.
+
+Compare how the strongest examples lead the reader from the setup to the claim. In the working brief, link each chosen paper and note the venue, year, figure, page, and the specific move to borrow. Carry that move into the relevant candidate prompt and check the rendered concept against it. Keep alternative viewpoints open across the set. If no example fits, briefly say why and proceed with the available references.
+
+For a controlled comparison, a shared prompt with only the changed instruction highlighted can show exactly what varied. A drawn gate could imply an intervention the study never made. For an illustrated scenario, let the actor make a decision whose consequence the reader can follow. Check that the drawing still explains something when the adjoining prose is hidden.
 
 ### README references
 

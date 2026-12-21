@@ -2,6 +2,10 @@
 
 Design for an adjacent-field graduate student who has not read the methods. A first figure should establish why the problem matters and what the paper contributes. The following choices come from a compact, two-column paper workflow; they are options for this role, not a template for every overview.
 
+## Read the overview against the paper
+
+For an overview Figure 1, compare the rendered figure with the abstract and introduction. Can a new reader identify the problem, the distinctive contribution, and how the paper supports it? Follow one example from setup to consequence. Use the paper's notation, a result, or a section pointer where it helps the reader connect that example to the argument. Keep the order consistent with the paper when the figure serves as a roadmap. A deliberately focused teaser can leave the wider argument to the text.
+
 ## Give Panels Different Jobs
 
 Before polishing, write one sentence per panel describing what the reader learns there. A useful division is **A: the observed problem; B: what this work does to investigate or address it**. If both panels restate the same headline, replace the second with a concrete intervention, audit example, or supported outcome. Panel letters alone do not establish a progression.
