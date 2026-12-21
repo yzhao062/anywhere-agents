@@ -19,7 +19,8 @@ Read this when you are about to override `ANTIGRAVITY_DISPATCH_MODEL`, `ANTIGRAV
   `ANTIGRAVITY_DISPATCH_EFFORT` moves the registry's slugs for both groups to that tier (the
   Claude and GPT group still gets no `--effort` flag and takes the tier from its slug). A tier
   the family does not list floats to `high`, and the Gemini `--effort` follows the floated
-  slug. The dispatcher passes `--effort` for the Gemini models only: Agy rejected the flag for
+  slug. A slug without a version runs as written, so for it name a tier that `agy models` lists.
+  The dispatcher passes `--effort` for the Gemini models only: Agy rejected the flag for
   the older Claude models, and since 1.2.16 it rejects any effort that conflicts with the tier
   in a Claude slug, so the second group runs without it.
 - **The dispatcher checks which model Agy really ran.** Every unit passes

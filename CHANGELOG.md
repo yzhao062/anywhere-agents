@@ -15,6 +15,7 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 
 ### Changed
 
+- Agy `worker` and `prun-worker` units run on Gemini Helium (`gemini-helium`) in place of Gemini 4 Hydrogen, at the same effort and the same API list price. Google released Helium on 2026-12-18 as Hydrogen's successor. A trial gave both models six tasks shaped like real `prun` units, three runs each. Both answered four of them without an error, and all six code changes passed the behavior tests once two checks that rejected valid code were corrected. In a literature search, Helium listed all eight core papers in every run, and Hydrogen listed four, seven, and seven. Over all six tasks Helium's token use cost 27% less at list price. `agent_models.py scan` now also flags `gemini-helium` as a model literal; it missed the name because its pattern required a version number.
 - Claude Code and Codex can each lead a task. By default, the other reviews it. Both can coordinate `prun` workers. The monitor now distinguishes a denied process check from a missing dispatcher, and Codex pack checks include the bundled core skills. The Codex family model changed for all roles.
 
 ### Fixed

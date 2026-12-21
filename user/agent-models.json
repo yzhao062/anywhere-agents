@@ -44,7 +44,7 @@
         "model": "sonnet"
       },
       "agy": {
-        "model": "gemini-4-hydrogen",
+        "model": "gemini-helium",
         "fallback_model": null
       },
       "grok": {
@@ -54,7 +54,7 @@
     },
     "prun-worker": {
       "agy": {
-        "model": "gemini-4-hydrogen",
+        "model": "gemini-helium",
         "effort": "high",
         "second_model": "claude-sonnet-5-5",
         "fallback_model": null

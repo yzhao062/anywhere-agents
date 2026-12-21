@@ -16,7 +16,8 @@ Commands:
     resolve --family F [--role R] [--field NAME] [--json]
         Print "<model> <effort>" (or one field, or JSON). For agy the model is
         a family stem such as gemini-4-argon; --field slug gives the Agy slug
-        (stem plus effort tier) that dispatchers float to the newest version.
+        (stem plus effort tier). Dispatchers float its version, if it has
+        one, to the newest.
         For grok the model is the id the installed Grok CLI takes, which on
         CLI 1.x is not the registry's.
     show [--json]
@@ -843,8 +844,8 @@ LITERAL_PATTERNS = [
     re.compile(r"\bgpt-\d[\w.\-]*"),
     re.compile(r"\bgrok-\d[\w.\-]*"),
     # A model slug has a family word after the version; `gemini-5h` is a quota
-    # bucket id, not a model.
-    re.compile(r"\bgemini-\d+(?:\.\d+)*-[a-z][\w.\-]*"),
+    # bucket id, not a model. The Helium slug carries no version.
+    re.compile(r"\bgemini-(?:\d+(?:\.\d+)*-[a-z]|helium\b)[\w.\-]*"),
     re.compile(r"\bclaude-(?:opus|sonnet|haiku|fable)-\d[\w\-]*"),
     re.compile(r"--model(?:[ =]['\"]?|['\"]\s*,\s*['\"])(?:opus|sonnet|haiku|fable)\b"),
     re.compile(r"\bANTHROPIC(?:_DEFAULT)?_MODEL['\"]?\s*[:=]\s*['\"]?(?:opus|sonnet|haiku|fable)\b"),

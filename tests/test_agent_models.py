@@ -1463,6 +1463,8 @@ class ScanTests(unittest.TestCase):
             "use gpt-9-test here",
             "use grok-4.7-build here",
             "slug gemini-9-test-high",
+            "slug gemini-helium-high",
+            "stem gemini-helium here",
             "id claude-sonnet-9 ran",
             "claude -p --model sonnet",
             "claude -p --effort max",
@@ -1486,6 +1488,7 @@ class ScanTests(unittest.TestCase):
     def test_ignores_prose_without_a_literal(self) -> None:
         for sample in (
             "The registry decides the model and effort.",
+            "quota bucket gemini-5h",
             "effort level high is described in the docs",
             "CLAUDE_CODE_EFFORT_LEVEL outranks --effort and /effort.",
             'env "CLAUDE_CODE_EFFORT_LEVEL": "<level>"',
