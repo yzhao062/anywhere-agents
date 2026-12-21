@@ -167,7 +167,9 @@ while :; do
                 # an orphaned worker keeps the tail moving.
                 pid=""; [ -f "$sd/dispatch-pid" ] && pid=$(head -n 1 "$sd/dispatch-pid" 2>/dev/null)
                 case "$pid" in ''|*[!0-9]*) pid="" ;; esac
-                if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+                # A sandbox can deny the probe even while the dispatcher is running.
+                if [ -n "$pid" ] && ! probe=$(export LC_ALL=C; kill -0 "$pid" 2>&1) &&
+                    [[ "$probe" == *"No such process"* ]]; then
                     # Re-check the result file in case the dispatcher published it and
                     # exited between the first check and the probe.
                     if [ -n "$rf" ] && [ -s "$rf" ]; then

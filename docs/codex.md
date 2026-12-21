@@ -1,8 +1,8 @@
 # Codex
 
-Codex is the gatekeeper in the default division of labor. It reviews what Claude Code or a person produced, and `/vet` is how it is reached. `AGENTS.md` § "Environment" holds the policy lines: approval policy, tier, and the `project_doc_max_bytes` budget. The model and effort live in one registry, `user/agent-models.json` (see the `agent-models` skill), and no other file names them. This page holds the configuration those lines summarize, the effort ladder, the service tiers, the CLI floors as history, and the status of the routes this project no longer uses.
+Codex can lead a task or review work from Claude Code or a person. Use `$implement-review` for the `/vet` workflow and `$prun` for parallel work. `AGENTS.md` § "Environment" holds the policy lines: approval policy, tier, and the `project_doc_max_bytes` budget. The model and effort live in one registry, `user/agent-models.json` (see the `agent-models` skill), and no other file names them. This page holds the configuration those lines summarize, the effort ladder, the service tiers, the CLI floors as history, and the status of the routes this project no longer uses.
 
-## Recommended `config.toml`
+## Example `config.toml`
 
 `~/.codex/config.toml` on macOS and Linux, `%USERPROFILE%\.codex\config.toml` on Windows:
 

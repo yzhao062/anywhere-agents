@@ -49,7 +49,7 @@ Four problems this fixes:
 
 **You work across many repos.** Every new project repeats the same setup ritual: writing-style rules, permission policies, custom skills. Without `anywhere-agents`, you copy-paste between repos and watch them drift. With it, `bootstrap` pulls shared defaults and layers repo-local overrides on top.
 
-**You want a review loop before you push.** `anywhere-agents` ships `/implement-review` and its short alias `/vet`, which hand your staged diff to a second reviewer from another model family. Codex stays the no-argument default; `/vet agy` selects Gemini through the official Antigravity CLI, with headless Claude Code also available. Every automated backend can run tests, experiments, shell commands, and network verification without interactive permission gates. Without it, you wire reviewer CLIs per project. With it, the skill is present the first time you bootstrap.
+**You want a review loop before you push.** `anywhere-agents` ships `/implement-review` and its short alias `/vet`, which hand your staged diff to a second reviewer from another model family. Claude Code and Codex review each other by default; `/vet agy` selects Gemini through the official Antigravity CLI, with headless Claude Code also available. Every automated backend can run tests, experiments, shell commands, and network verification without interactive permission gates. Without it, you wire reviewer CLIs per project. With it, the skill is present the first time you bootstrap.
 
 **You want your agents to follow writing conventions automatically.** The default `agent-style` rule pack bans ~45 AI-tell words and formatting patterns; a PreToolUse guard denies any `.md` / `.tex` / `.rst` write that contains one. Without `anywhere-agents`, the banned words land in your files. With it, the guard blocks the write.
 
@@ -107,11 +107,11 @@ cc 5h82% (3h4m) 7d38% (2d17h) | gpt 7d75% (6d3h) @now | agy 5h100% (4h59m) 7d100
 
 ### Pick the Reviewer With `/vet`
 
-Set `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto` in your user-level Claude Code environment when CLI review should be the default. Then the reviewer token is the whole command:
+Set `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto` in the coordinator’s environment when CLI review should be the default. Then the reviewer token is the whole command:
 
 | Command | Reviewer |
 |---|---|
-| `/vet` | Codex, the no-argument default |
+| `/vet` | Unless configured otherwise, Claude Code reviews when Codex leads and Codex reviews when Claude Code leads |
 | `/vet agy` | The newest model of the registry's Agy reviewer family that the Antigravity account lists, or the registry's fallback family when it lists none |
 | `/vet gemini` or `/vet antigravity` | Aliases for `/vet agy` |
 | `/vet claude` | Headless Claude Code, except inside Claude Code itself where the self-review guard reroutes |
@@ -120,7 +120,7 @@ Without the user-level Auto-terminal default, add the channel once: `/vet auto a
 
 The Claude, Codex, and Agy reviewers take their model and effort from one registry, `user/agent-models.json`, which `scripts/agent_models.py` reads (the `agent-models` skill shows, checks, and changes it). A review runs at the effort of the interactive session by default, with no separate floor. Each dispatcher for these three writes a record with the model and effort it asked for next to what the CLI reported it ran on (`<state-dir>/review-model` for a review, `<state-dir>/model-actual` for a `prun` unit), and prints `MODEL-MISMATCH` when a reported value differs or `MODEL-UNVERIFIED` when the report is missing or incomplete. Bootstrap runs `agent_models.py sync` to write the interactive Codex and Agy values into `~/.codex/config.toml` and the Antigravity settings; set `AGENT_MODELS_SYNC=off` to skip it.
 
-`/prun` uses a different cost split: every unit runs on Agy, unattended in a scratch directory or throwaway clone with follow-up turns while slower units finish. It spawns no Claude subagents, because those bill the same Claude account the coordinating session runs on. A unit runs on a Codex worker only when you name Codex for it, through `dispatch-task.sh` or `dispatch-task.ps1`; the coordinator never picks Codex on its own, and the default stays Agy. The registry's `prun-worker` rows set the worker model and effort. In one measured comparison, a unit on the reviewer family cost about four times as much on Agy's five-hour meter as the same unit on the smaller worker family. The coordinator chooses as many independent units as the task supports rather than imposing a two- or three-worker cap.
+Claude Code and Codex can both coordinate `/prun`. Agy runs each unit in a scratch directory or throwaway clone by default. Codex and Grok workers require an explicit request. The registry's `prun-worker` rows set the worker model and effort. In one measured comparison, a unit on the reviewer family cost about four times as much on Agy's five-hour meter as the same unit on the smaller worker family. The coordinator chooses as many independent units as the task supports rather than imposing a two- or three-worker cap.
 
 ### One `AGENTS.md`, Rules for Every Agent
 
@@ -363,7 +363,7 @@ Git is the subscription engine. Cherry-pick what you want, skip what you do not.
 | Opinion | Why |
 |---------|-----|
 | **Safety-first by default** | `git push` and publishing always confirm in Claude Code; local steps such as commits run without a prompt, and Codex relies on approval in the conversation. No env var bypasses the push and publish asks; the compound-`cd`, writing-style, and banner gates have narrow escape switches for false positives. |
-| **Dual-agent review is default** | Claude Code implements; Codex reviews. Either solo still works; the second opinion is where the value is. Includes an optional Phase 0 plan-review for complex work where the shape precedes the code. |
+| **Two primary agents** | Claude Code and Codex can each lead a task or review the other’s work. Complex tasks can start with a plan review. |
 | **Strong writing style** | ~45 banned words (enforced by PreToolUse hook on `.md` / `.tex` / `.rst` / `.txt` writes), no em-dashes as casual punctuation, no bullet-conversion of prose, no summary sentence at the end of every paragraph. Sound like you, not a chatbot. |
 | **Session checks report, not fix** | Flags outdated Actions versions, wrong Codex config, model preferences — agents never silently change anything without telling you. |
 

@@ -2,7 +2,7 @@
 
 Structured cross-model review loop that sends staged changes to a reviewer agent and iterates until findings are resolved. Content-type-aware lenses apply established review criteria from the Google / Microsoft engineering playbooks (code), NeurIPS / ICLR / ICML / ACL guidelines (papers), and the NSF Merit Review / NIH Simplified Peer Review frameworks (proposals).
 
-With `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto`, use `/vet` for the default Codex reviewer or `/vet agy` for Gemini through Antigravity. Without that setting, write `/vet auto agy`. The Agy backend defaults to the newest model of the registry's Agy reviewer family that the account lists (see [Antigravity models](https://antigravity.google/docs/models/)), at the registry's effort tier. An account that lists no member of that family falls back to the registry's fallback family. `gemini` and `antigravity` remain accepted aliases.
+With `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto`, use `/vet` for the default reviewer or `/vet agy` for Gemini through Antigravity. Without that setting, write `/vet auto agy`. The Agy backend defaults to the newest model of the registry's Agy reviewer family that the account lists (see [Antigravity models](https://antigravity.google/docs/models/)), at the registry's effort tier. An account that lists no member of that family falls back to the registry's fallback family. `gemini` and `antigravity` remain accepted aliases.
 
 The Claude, Codex, and Agy reviewers take their model and effort from the registry, `user/agent-models.json` (see the `agent-models` skill). A review follows the interactive session's effort by default; the dispatchers keep no floor of their own, and a Claude review no longer passes a fixed top effort. Each of their dispatchers writes `<state-dir>/review-model` with the model and effort it requested next to what the CLI reported, and prints `MODEL-MISMATCH` when a reported value differs or `MODEL-UNVERIFIED` when the run could not be read back in full. Bootstrap runs `agent_models.py sync` to write the interactive Codex and Agy values into their own configs (`AGENT_MODELS_SYNC=off` skips it).
 
@@ -10,7 +10,7 @@ Reviewer choice does not reduce validation capability. Codex, Agy, and headless 
 
 | Invocation | Reviewer | Review file |
 |---|---|---|
-| `/vet` | Codex | `Review-Codex.md` |
+| `/vet` without a configured reviewer | Claude Code when Codex leads, otherwise Codex | `Review-Claude-Code.md` or `Review-Codex.md` |
 | `/vet agy` | The newest model of the registry's Agy reviewer family, through Antigravity | `Review-Antigravity.md` |
 | `/vet claude` | Headless Claude Code, subject to the self-review guard | `Review-Claude-Code.md` |
 
@@ -19,7 +19,9 @@ Reviewer choice does not reduce validation capability. Codex, Agy, and headless 
 flowchart LR
     A([you: &quot;/vet&quot; or &quot;/vet agy&quot;]) --> B[Coordinator stages<br/>the diff]
     B --> C{Reviewer token}
-    C -->|none| CX[Codex]
+    C -->|default| P{Codex leads?}
+    P -->|yes| OT
+    P -->|no| CX[Codex]
     C -->|agy| AG[Gemini via<br/>Antigravity]
     C -->|claude| OT[Headless<br/>Claude Code]
     CX --> D[/Review file<br/>High / Med / Low/]

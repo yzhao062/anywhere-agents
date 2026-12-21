@@ -1,9 +1,9 @@
 # Claude Reviewer Backend (`dispatch-claude`)
 Read this when you are about to override `CLAUDE_DISPATCH_BARE` or the Claude model or effort, when `dispatch-claude` fails preflight or exits nonzero, when stderr shows a `MODEL-*` line, when the dispatcher handle is lost, or when the user asks for scheduled heartbeat monitoring.
 
-## Auto-terminal Claude backend (cross-vendor reviewer, opt-in)
+## Auto-terminal Claude backend (default when Codex coordinates; opt-in otherwise)
 
-This cross-vendor backend swaps the usual roles: **Codex (or the user) implements, headless Claude Code (`claude -p`) reviews.** Use when Claude is preferred as the reviewer voice, the human orchestrator runs Codex as the primary implementer, or in the fungibility case where Codex cannot review its own work. The Claude backend is **opt-in only**, through Path selection in `SKILL.md`.
+This backend runs headless Claude Code (`claude -p`) as the reviewer when Codex (or another non-Claude session) coordinates and implements. It is the default reviewer when Codex coordinates, and opt-in from other non-Claude coordinators, through Path selection in `SKILL.md`.
 
 Dispatch detail, all handled inside `dispatch-claude` (no caller change):
 

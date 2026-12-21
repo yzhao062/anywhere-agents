@@ -11,8 +11,8 @@ Treat the command arguments as part of the user's current task.
 `auto`, `cli`, and `auto-terminal` opt into the Auto-terminal channel.
 `manual`, `back to manual`, and `use terminal-relay` force Terminal-relay.
 With Auto-terminal as the user default, `/implement-review agy` selects
-Antigravity directly; `gemini` and `antigravity` remain aliases. With no
-reviewer token, the default is Codex unless `IMPLEMENT_REVIEW_DEFAULT_REVIEWER`
-names others, such as `both` or `all`.
+Antigravity directly; `gemini` and `antigravity` remain aliases. With no reviewer token, use
+`IMPLEMENT_REVIEW_DEFAULT_REVIEWER` if configured. Otherwise Claude Code and Codex
+review each other's work.
 
 Apply it to the user's current task. Read `references/review-lenses.md` each round, and any other reference only when its read condition in `SKILL.md` holds.

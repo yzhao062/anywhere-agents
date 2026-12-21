@@ -969,12 +969,15 @@ class PackIdentityTests(unittest.TestCase):
             ("aa-core-skills", "bundled:aa", "bundled"),
         ])
 
-    def test_codex_host_drops_the_claude_only_seed(self) -> None:
-        self._lock({"agent-style": {"source_url": "https://github.com/yzhao062/agent-style", "requested_ref": "v0.4.1"}})
+    def test_codex_host_keeps_shared_bundled_defaults(self) -> None:
+        self._lock({
+            "agent-style": {"source_url": "https://github.com/yzhao062/agent-style", "requested_ref": "v0.4.1"},
+            "aa-core-skills": {"source_url": "bundled:aa", "requested_ref": "bundled"},
+        })
         lock = pack_identity.read_lock(str(self.root))
         self.assertEqual(
             [i[0] for i in pack_identity.project_packs(str(self.root), {"AGENT_CONFIG_HOST": "codex"}, lock)],
-            ["agent-style"])
+            ["agent-style", "aa-core-skills"])
 
     def test_layers_replace_by_name_and_an_empty_packs_clears(self) -> None:
         self._manifest()

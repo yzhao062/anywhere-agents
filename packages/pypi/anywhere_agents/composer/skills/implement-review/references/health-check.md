@@ -3,7 +3,7 @@ Read this when `health-check` prints any `FAIL`, `WARN check-11`, or a `WARN` ma
 
 ## Phase 2.0 prologue: the eleven Health checks (Auto-terminal channel only; Terminal-relay skips)
 
-For the Auto-terminal channel only, run 11 structural Health checks plus 3 Substance heuristics on `Review-Codex.md` before the existing freshness + scope partition begins. In a multi-reviewer round, run them once per reviewer with that reviewer's state directory and exact review file. `Review-Codex.md` in the table below then means the file passed to that run. Required dispatch state files (`<state-dir>/pre-mtime`, `<state-dir>/timestamp`, `<state-dir>/tail`, plus optionally `<state-dir>/stall-warning` when stall-watch wrote it) come from the `dispatch-codex` and `stall-watch` scripts via dispatch-codex's stdout `STATE-DIR <abs-path>` line. Health checks 2, 7, 8, 9 and the Substance heuristics depend on these files. Check 11 reads `<state-dir>/review-model`, which every dispatcher writes.
+For the Auto-terminal channel only, run 11 structural Health checks plus 3 Substance heuristics on `Review-Codex.md` before the existing freshness + scope partition begins. In a multi-reviewer round, run them once per reviewer with that reviewer's state directory and exact review file. `Review-Codex.md` in the table below then means the file passed to that run. Required dispatch state files (`<state-dir>/pre-mtime`, `<state-dir>/timestamp`, `<state-dir>/tail`, plus optionally `<state-dir>/stall-warning` when stall-watch wrote it) come from the dispatcher and `stall-watch` scripts via the dispatcher's stdout `STATE-DIR <abs-path>` line. Health checks 2, 7, 8, 9 and the Substance heuristics depend on these files. Check 11 reads `<state-dir>/review-model`, which every dispatcher writes.
 
 | # | Check | Failure → |
 |---|---|---|
@@ -80,7 +80,7 @@ One file per reviewer, one round per file. Treat each file as a reusable scratch
 
 Legacy `CodexReview.md` files from pre-upgrade sessions are ignored by Phase 2 intake. If one is present in the repo root or under `docs/`, treat it as stale scratch output from the old single-reviewer flow unless the user explicitly asks to inspect it.
 
-The purpose of the `Review-*.md` files is to let the user and Claude Code read, reuse, and forward the latest review(s) without copy-pasting from chat. Keep each file in plain Markdown and make it directly useful on its own. Include:
+The purpose of the `Review-*.md` files is to let the user and the coordinator read, reuse, and forward the latest review(s) without copy-pasting from chat. Keep each file in plain Markdown and make it directly useful on its own. Include:
 
 - a `<!-- Round N -->` HTML comment on the first line (used by Phase 2 to verify freshness)
 - a `Verification notes` paragraph or short bulleted list at the top of the review (immediately after `# Review`), stating what was compiled, run, or verified; write "none" if nothing at runtime

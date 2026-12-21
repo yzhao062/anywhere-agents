@@ -18,7 +18,7 @@ Why the diet: the file had grown by patching to 74.6 KB in one repo and 66.0 KB 
 
 **Configuration Precedence.** The four-layer table: per-agent local file, `AGENTS.local.md`, the generated per-agent file, the shared file. A hand-authored `CLAUDE.md` or `agents/codex.md` without the `GENERATED FILE` header is preserved. The section also says which files each agent loads on its own, and how settings and effort take precedence.
 
-**Agent Roles.** Claude Code implements, Codex reviews through `/vet`, and the division is a default that must stay workable with one agent absent or the roles reversed. A skill or script that hard-codes one agent's CLI documents or wires the other side's equivalent.
+**Agent Roles.** Either Claude Code or Codex can lead the task. The coordinator stays out of its own `/vet` review. A skill or script that relies on one agent's CLI documents or supports the other agent's equivalent.
 
 **Git Safety and Mechanical Gates.** The push-and-publish approval rule, the gate table for `guard.py`, the one-classifier note, and the escape hatches. Why each gate has the shape it has is in [Guard hook](guard-hook.md).
 

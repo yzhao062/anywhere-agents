@@ -1,12 +1,12 @@
 """prun runs its units on Agy, and on Codex only when the user names it.
 
-Routing units to Sonnet subagents billed the coordinating session's own Claude
+Routing units to coordinator subagents billed the coordinating session's own
 account, and a wide fan-out consumed that quota quickly, so the skill dropped
-every Claude-side worker. Codex is back as a worker on one condition: the user
+every coordinator-side worker. Codex is back as a worker on one condition: the user
 names it for a unit or a batch. The coordinator never picks it on its own, and
 not as a fallback when Agy is short. These checks keep a later edit from quietly
-putting a Claude worker back, or making Codex a default, through the executor
-table or a model line in the skill, its pointer, or its wrapper.
+putting a coordinator worker back, or making Codex a default, through the
+executor table or a model line in the skill, its pointer, or its wrapper.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class PrunExecutorContractTests(unittest.TestCase):
                 "Agy (`agy`)",
                 "Codex (`codex`)",
                 "Grok (`grok`)",
-                "Claude session (this session)",
+                "Active session (Claude Code or Codex)",
             ],
         )
         self.assertIn("default worker", rows[0][2])

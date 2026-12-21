@@ -53,7 +53,7 @@ from typing import Any, Optional
 BUNDLED_URL = "bundled:aa"
 BUNDLED_REF = "bundled"
 DEFAULT_SELECTIONS = ("agent-style", "aa-core-skills")
-CLAUDE_ONLY_DEFAULTS = frozenset({"aa-core-skills"})
+CLAUDE_ONLY_DEFAULTS = frozenset()
 KNOWN_HOSTS = ("claude-code", "codex")
 
 _GITHUB_HTTPS_RE = re.compile(

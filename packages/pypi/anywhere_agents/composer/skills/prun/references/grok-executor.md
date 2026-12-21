@@ -6,7 +6,7 @@ This reference documents the Grok executor for `prun` (`skills/prun/scripts/disp
 
 ## Command Contract and Flags
 
-Invoke the dispatcher in the background with the arguments `dispatch-task-agy.py` takes, except `--add-dir`:
+Use the same arguments as `dispatch-task-agy.py` except `--add-dir`. Run units concurrently with `run_in_background=true` in Claude Code or separate resumable exec sessions in Codex.
 
 ```bash
 python3 "$PRUN_GROK" \
@@ -77,4 +77,4 @@ Both limits send `SIGTERM`, then `SIGKILL` if the process tree is still alive af
 
 ## Automatic Launch Route
 
-Claude Code's auto mode refused a direct `grok --always-approve` launch, and its classifier judges each dispatcher command too. To run Grok units unattended on a maintainer machine, add an `autoMode.allow` entry describing `dispatch-task-grok.py` (and `dispatch-grok.py` for `/vet`) to the machine-local `~/.claude/settings.json`, after `"$defaults"`; the implement-review Grok reference (`skills/implement-review/references/grok-backend.md`) shows one. A permission allow rule does not do this job: it does not match past a leading `PRUN_SCRATCH_CWD=` assignment, and auto mode suspends interpreter wildcards such as `Bash(python3 *dispatch-task-grok.py *)`. Never allow `grok` itself, and never put the entry in the repository's shared `user/settings.json`. Without the entry, auto mode may refuse the unit.
+When Claude Code coordinates in auto mode, its classifier checks every dispatcher command and has refused a direct `grok --always-approve` launch. To run Grok units unattended on a maintainer machine under Claude Code auto mode, add an `autoMode.allow` entry describing `dispatch-task-grok.py` (and `dispatch-grok.py` for `/vet`) to the machine-local `~/.claude/settings.json`, after `"$defaults"`; the implement-review Grok reference (`skills/implement-review/references/grok-backend.md`) shows one. A permission allow rule does not do this job: it does not match past a leading `PRUN_SCRATCH_CWD=` assignment, and auto mode suspends interpreter wildcards such as `Bash(python3 *dispatch-task-grok.py *)`. Never allow `grok` itself, and never put the entry in the repository's shared `user/settings.json`. Without the entry, auto mode may refuse the unit. When Codex coordinates, its own command approval policy governs launches rather than `~/.claude/settings.json`.

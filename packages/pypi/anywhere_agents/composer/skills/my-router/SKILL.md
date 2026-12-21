@@ -68,7 +68,9 @@ In consuming project repos, skills can be project-local, pack-deployed, or boots
 1. `skills/<name>/SKILL.md`: project-local (highest priority). Projects can add their own skills here.
 2. `.claude/skills/<name>/SKILL.md`: pack-deployed by bootstrap from the configured packs (`anywhere-agents pack add` adds one). The `.claude/` prefix is a historical Claude Code convention; the SKILL.md contents are agent-agnostic.
 3. `.agent-config/repo/skills/<name>/SKILL.md`: bootstrapped from the shared config repo.
-4. **Installed plugins**: agent-specific plugin skills (e.g., Claude Code plugins), check `/skills` output.
+4. **Installed plugins**: check the active session's skill list. Prefer the project-local copy when names overlap.
+
+Codex discovers repository skills through links in `.agents/skills/`. Invoke them as `$<skill-name>`, for example `$implement-review` for `/vet`.
 
 If a project-local skill matches the task better than a pack-deployed or bootstrapped skill, prefer the project-local one. The router itself follows this same lookup order.
 

@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 # tests/ is on sys.path under `unittest discover -s tests` but not under
@@ -248,6 +249,16 @@ class _MonitorContractMixin:
 @unittest.skipUnless(BASH, "bash not on PATH")
 class MonitorBashTests(_MonitorContractMixin, unittest.TestCase):
     SHELL_KIND = "bash"
+
+    def test_denied_pid_probe_keeps_watching_tail(self) -> None:
+        with _temp_dir() as td:
+            startup = Path(td) / "probe.bash"
+            startup.write_text('kill() { echo "Operation not permitted" >&2; return 1; }\n')
+            state = self._make_state_dir(td, "restricted", dispatch_pid=_dead_pid())
+            with patch.dict(os.environ, BASH_ENV=str(startup)):
+                result = self._run_monitor([state])
+            self.assertEqual(result.returncode, 3, result.stderr)
+            self.assertIn("MONITOR-EVENT stall", result.stdout)
 
 
 @unittest.skipUnless(

@@ -8,7 +8,7 @@
 
     ---
 
-    Structured cross-model review loop with content-type lenses. Codex is the default reviewer; Agy and headless Claude Code are selectable backends.
+    Claude Code and Codex can review each other’s work. Choose reviewers explicitly or set a user default.
 
     [:octicons-arrow-right-24: Deep docs](implement-review.md)
 
@@ -40,7 +40,7 @@
 
     ---
 
-    Parallel delegation fan-out where a Claude session coordinates Agy workers. No Claude subagents run units, and a unit runs on Codex only when you name Codex for it; fan-out width follows the task instead of a fixed small cap.
+    Claude Code or Codex coordinates parallel work on Agy. Only an explicit request sends a unit to Codex or Grok.
 
     [:octicons-arrow-right-24: Deep docs](prun.md)
 
