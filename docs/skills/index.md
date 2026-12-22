@@ -40,7 +40,7 @@
 
     ---
 
-    Claude Code or Codex coordinates parallel work on Agy. Only an explicit request sends a unit to Codex or Grok.
+    Agy is the default. Name any combination of Agy, Claude, Codex and Grok. The coordinator can split work or request independent checks.
 
     [:octicons-arrow-right-24: Deep docs](prun.md)
 

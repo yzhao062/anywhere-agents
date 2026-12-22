@@ -11,6 +11,7 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 
 ### Added
 
+- `/prun claude` runs headless Claude Code with the Workflow defaults for model and effort. Combine any named executors, for example `/prun agy claude`. The coordinator assigns work by task fit and can request multiple independent attempts. Batches using both Agy and Claude pass `--no-balance` to Agy to keep the two model families distinct. Bare `/prun` retains Agy's quota balancing.
 - The `/vet` health check reads the model record. Check 11 prints `WARN check-11 model-mismatch requested=<model>/<effort> actual=<model>/<effort>` when the last `actual=` line of `<state-dir>/review-model` says `status=mismatch`, and the round checklist has the coordinator inspect it. The user hears about a reviewer that ran on another model or effort, and a pair that the CLI's own listing shows to be one model is recorded as a comparison that `scripts/agent_models.py` has to catch up with. Before, a mismatch reached only the dispatcher's stderr, which is how 26 Agy rounds from 2026-12-18 on recorded one and no coordinator saw it. `status=unknown` and a missing record pass, and the exit code does not change.
 
 ### Changed

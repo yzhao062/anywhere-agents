@@ -1,4 +1,4 @@
-# Web Units Reference (Agy)
+# Web Units Reference
 
 Read this when a unit needs the web.
 
@@ -12,11 +12,15 @@ shell unattended, so a worker can fetch through `read_url` or a local-shell curl
 withholds them (see `--mode` in SKILL.md and `PRUN_AGY_SANDBOX` in agy-quota-and-models.md); read a plan-mode result's
 `Verification` and `Open items` fields before trusting it.
 
-Web units, all on Agy:
+**Headless Claude** can search the web, fetch URLs and run local shell commands unattended.
+Use WebSearch for discovery and WebFetch or curl for known pages. If a tool is unavailable,
+record the alternate path and verify the returned content. Keep the assigned executor.
+
+For web units:
 
 - **Discover a page when the URL is unknown**: give the unit the question and let it search; ask it
   to list the candidate URLs it considered, so a thin search shows up in the result.
-- **Fetch a known URL**: the unit fetches unattended through `read_url` or curl in the default mode.
+- **Fetch a known URL**: use the worker's fetch tool or curl.
 - **A page that blocks the fetch**: have the unit retry through curl from the local network, and
   record which path failed and the HTTP status each returned.
 - **A high-stakes fact that might be stale or blocked**: dispatch a second unit that verifies the

@@ -32,10 +32,12 @@ Read this when you are about to override `ANTIGRAVITY_DISPATCH_MODEL`, `ANTIGRAV
   takes no `--effort`. A mismatch prints `MODEL-MISMATCH` on stderr, and a missing label prints
   `MODEL-UNVERIFIED`. Neither changes the exit code or the result, and no model call is spent.
 - Agy Ultra exposes a second quota group for Claude and GPT-OSS models, metered apart from the
-  Gemini group. **A unit that names no model goes to whichever group has the freer meter**, with
+  Gemini group. **By default, a unit that names no model goes to whichever group has the freer meter**, with
   the registry's `second_model` (floated to its newest version) as the second group's model; a row
   without one leaves the group out of the routing. The worker is the Agy CLI either way, so a
   Claude model here spends Agy quota and never the coordinator's own account.
+  For mixed Agy and headless Claude batches, `--no-balance` skips that switch, keeps same-family
+  upgrades, and stops on an exhausted default group (exit 75). A named model still takes precedence.
   `ANTIGRAVITY_DISPATCH_MODEL` disables headroom balancing for the run; the exhaustion rules below
   still apply to the model it names, including the fallback from an exhausted Claude and GPT group
   to Gemini.
@@ -43,7 +45,7 @@ Read this when you are about to override `ANTIGRAVITY_DISPATCH_MODEL`, `ANTIGRAV
   metered separately, and one dispatch names one model, so a batch aimed at an
   empty group fails once per unit. Before launching, the dispatcher reads the snapshot `agent-quota`
   maintains and decides:
-  - No model was named: each unit starts from the worker default. When both
+  - No model was named and balancing is enabled: each unit starts from the worker default. When both
     groups are reported, it moves to the second group's model if the second group's
     lowest remaining fraction is at least 15 points higher, or if Gemini is
     empty and the second group has quota left. A move on headroom also needs

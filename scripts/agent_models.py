@@ -6,7 +6,8 @@ role: the interactive session, a /vet reviewer, a review panel, an audit, a
 Claude subagent or Workflow worker, a prun worker, the optional premium row
 for a task the user chooses to run on a scarcer model, and the optional
 advisor that Claude Code consults. A role inherits its family's row unless the
-registry lists an override for it. The advisor is the one exception: it is
+registry lists an override for it. Claude prun workers default to the Workflow
+settings (worker model and interactive effort) before their own overrides. The advisor is
 Claude only, takes a model and no effort, and inherits nothing, so a registry
 without a roles.advisor.claude row has no advisor. Nothing else in the
 repository names a concrete model; a dispatcher asks this script at run time,
@@ -218,8 +219,12 @@ def resolve(family: str, role: str = "interactive", data: dict | None = None) ->
             raise RegistryError(f"registry lists no roles.{ADVISOR_ROLE}.{family} row (no advisor)")
         return {"family": family, "role": role, "model": model}
     family_row = data["families"][family]
-    role_row = data.get("roles", {}).get(role, {}).get(family, {})
+    roles = data.get("roles", {})
+    role_row = roles.get(role, {}).get(family, {})
     row = dict(family_row)
+    if family == "claude" and role == "prun-worker":
+        row["model"] = resolve(family, "worker", data)["model"]
+        row["effort"] = resolve(family, "interactive", data)["effort"]
     row.update(role_row)
     result = {"family": family, "role": role, "model": row["model"], "effort": row["effort"]}
     if family == "agy":
@@ -938,6 +943,7 @@ FIXED_READERS = [
     (re.compile(r"\bdispatch-gemini\b"), "agy", "reviewer", "dispatch-gemini"),
     (re.compile(r"\bdispatch-grok\b"), "grok", "reviewer", "dispatch-grok"),
     (re.compile(r"\bdispatch-task-agy\b"), "agy", "prun-worker", "dispatch-task-agy"),
+    (re.compile(r"\bdispatch-task-claude\b"), "claude", "prun-worker", "dispatch-task-claude"),
     (re.compile(r"\bdispatch-task-grok\b"), "grok", "prun-worker", "dispatch-task-grok"),
     (re.compile(r"\bdispatch-task\.(?:sh|ps1)\b"), "codex", "prun-worker", "dispatch-task"),
     (re.compile(r"\bCLAUDE_CODE_SUBAGENT_MODEL\b"), "claude", "worker", "CLAUDE_CODE_SUBAGENT_MODEL"),

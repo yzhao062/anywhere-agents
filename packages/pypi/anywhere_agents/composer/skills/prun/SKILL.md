@@ -1,30 +1,26 @@
 ---
 name: prun
-description: Run independent tasks in parallel on Agy. Claude Code or Codex coordinates and integrates. Use Codex or Grok workers only when the user names them. Workers never commit or push.
+description: Run parallel tasks or independent checks. Claude Code or Codex assigns work by task fit. Default to Agy or combine named headless workers. Workers never commit or push.
 ---
 
 # prun (parallel run)
 
 ## Overview
 
-Claude Code or Codex splits the work, dispatches it, checks each result and diff, and integrates.
-Never run units on the coordinator, native subagents, or Workflows. Check Agy quota before a large batch.
-Use `/vet` for independent review of staged work.
+Claude Code or Codex splits the work, dispatches units, checks each result and diff, and integrates.
+Never run units on the coordinator, native subagents, or Workflows. Check quota for the selected
+executor pool(s) before a large batch. Use `/vet` for independent review of staged work.
 
-In Codex, keep clone setup, monitoring, and diff inspection inside the sandbox.
-Launch each dispatcher directly and retain its handle. If it needs network or account
-access, request that permission for the dispatcher alone. Avoid wrapping the batch in
-a temporary script whose path changes on every run. Codex applies its launch permissions. Agy's
-`accept-edits` governs edits after launch.
+In Codex, keep clone setup, monitoring, and diff inspection inside the sandbox. Launch each
+dispatcher directly and retain its handle. If it needs network or account access, request that
+permission for the dispatcher alone. Avoid wrapping the batch in a temporary script whose path
+changes on every run. Codex applies its launch permissions; a worker's `accept-edits` mode governs
+edits after launch.
 
 ## When to use
 
-Use `prun` when the task splits into **independent units that can run at once** (different
-modules, separate research questions, parallel analyses). Units may be heterogeneous, and there
-can be **many of them**: a dozen or twenty in parallel is normal when the task warrants it.
-
-Do not use `prun` when the task is one sequential unit, or units depend on each other's output,
-or a unit's result cannot be checked without redoing it.
+Use `prun` for work that can run independently, including separate attempts at the same task.
+A sequential task with no useful parallel checks or alternatives belongs in a single run.
 
 ## Reference Index
 
@@ -33,9 +29,10 @@ withholds.
 
 | File | Read when |
 |---|---|
-| [references/grok-executor.md](references/grok-executor.md) | the user names Grok for a unit or a batch |
 | [references/agy-quota-and-models.md](references/agy-quota-and-models.md) | before overriding `ANTIGRAVITY_DISPATCH_MODEL`, `ANTIGRAVITY_DISPATCH_EFFORT`, or `ANTIGRAVITY_PREFLIGHT`; when a `MODEL-*` line appears or a dispatch exits 75; when the sandbox needs changing; or when auto mode refuses a dispatch |
+| [references/claude-executor.md](references/claude-executor.md) | the user names headless Claude for a unit or a batch |
 | [references/codex-executor.md](references/codex-executor.md) | the user names Codex for a unit or a batch |
+| [references/grok-executor.md](references/grok-executor.md) | the user names Grok for a unit or a batch |
 | [references/state-recovery.md](references/state-recovery.md) | a run was interrupted, or `gather` replaces `monitor` |
 | [references/web-units.md](references/web-units.md) | a unit needs the web |
 
@@ -43,44 +40,44 @@ withholds.
 
 | Executor | Quota | Notes |
 |---|---|---|
-| Agy (`agy`) | Google AI plan authenticated in Antigravity | **The default worker.** Runs the registry's `prun-worker` model and effort for Agy; fast, separately funded, and dispatched with full unattended tool permission inside a scratch dir or throwaway clone. |
-| Codex (`codex`) | Codex plan (shared with Codex sessions and Codex `/vet` reviews) | **Only when the user names Codex** for a unit or a batch. Runs the registry's `prun-worker` model and effort for Codex through `dispatch-task.sh`. |
-| Grok (`grok`) | Grok plan authenticated in the Grok CLI | **Only when the user names Grok** for a unit or a batch. Runs the registry's `prun-worker` model and effort for Grok through `dispatch-task-grok.py`. |
-| Active session (Claude Code or Codex) | Current session's Claude or Codex account; check usage before large batches | Coordinator and integrator only, on whatever model is selected. Never a unit. |
+| Agy (`agy`) | Google AI plan authenticated in Antigravity | **The default worker.** Runs the registry's `prun-worker` row for Agy through `dispatch-task-agy.py` in a scratch dir or throwaway clone. |
+| Claude (`claude`) | Claude plan (separate headless CLI, not a native subagent) | **Only when the user names Claude** for a unit or a batch. Runs the registry's `prun-worker` row for Claude through `dispatch-task-claude.py`. |
+| Codex (`codex`) | Codex plan (shared with Codex sessions and Codex `/vet` reviews) | **Only when the user names Codex** for a unit or a batch. Runs the registry's `prun-worker` row for Codex through `dispatch-task.sh`. |
+| Grok (`grok`) | Grok plan authenticated in the Grok CLI | **Only when the user names Grok** for a unit or a batch. Runs the registry's `prun-worker` row for Grok through `dispatch-task-grok.py`. |
+| Active session (Claude Code or Codex) | Current session's Claude or Codex account | Coordinator and integrator only, on whatever model is selected. Never a unit. |
 
-Rules:
+### Routing
 
-- **Every unit runs on Agy by default.** Research, verification, extraction, cross-checks, and
-  code-writing units in a throwaway clone all go through `dispatch-task-agy`. The dispatcher gives a unit the
-  same unattended capability as the `/vet` Agy reviewer, so it can verify numbers, run experiments,
-  and fetch the web. The registry (`user/agent-models.json`, see the `agent-models` skill) decides
-  the worker model and effort: its `prun-worker` row, Agy column. A unit that needs another
-  model names it in `ANTIGRAVITY_DISPATCH_MODEL`. An unreadable registry exits 2 and names the
-  registry; the dispatcher never guesses a model.
-- **The metered second group is never an unprompted choice.** Agy Ultra exposes a second quota
-  group for Claude and GPT-OSS models, metered apart from the Gemini group. An agent does not
-  reach for that group on its own outside the dispatcher's freer-meter routing, which sends a unit
-  that names no model to the group with more headroom (see `references/agy-quota-and-models.md`).
-- **Never a coordinator-side worker.** Do not spawn a Claude Agent-tool subagent, a Workflow agent,
-  or a Codex subagent for a unit, including as a fallback when the Agy pool is short. Those workers
-  spend the coordinating session's own account. When Agy cannot take a batch, queue it or tell the
-  user.
-- **Codex only when the user names it.** A unit goes to Codex only when the user's request names
-  Codex for that unit or for a batch ("a small /prun with codex for the hard problems"). The
-  coordinator never picks Codex on its own, and never as a fallback when Agy is short: queue the
-  units or tell the user. A Codex unit runs through `dispatch-task.sh`, never a hand-typed
-  `codex exec`, and its model and effort come from the registry's `prun-worker` row for Codex, not
-  from the command line or the interactive Codex config.
-- **Grok only when the user names it.** A unit goes to Grok only when the user's request names
-  Grok for that unit or for a batch. The coordinator never picks Grok on its own, and never moves
-  units to Grok as a fallback when Agy is short: queue the units or tell the user. When Agy fails
-  on a network or login error (`FALLBACK` with `preflight timed out after 60s` or
-  `Antigravity preflight failed`, exit 124 or 70), report the failure and offer Grok to the user
-  rather than switching automatically. A Grok unit runs through `dispatch-task-grok.py` with its
-  model and effort from the registry's `prun-worker` row for Grok; see
-  `skills/prun/references/grok-executor.md` for flags, child environment, and the automatic
-  launch route.
-- **Session-internal tools stay outside the fan-out.** An Agy process cannot use the coordinator's
+Read leading executor names after `/prun` (also `$prun` or plain `prun`) until the first
+other word. Any combination of `agy`, `claude`, `codex` and `grok` is valid. Ignore case,
+order and repeated names. A tool mentioned in the task description does not select it.
+Honor explicit batch and per-unit assignments. A per-unit choice applies only to that unit.
+
+- `/prun <task>` defaults to Agy with its usual quota balancing.
+- `/prun claude <task>` selects headless Claude Code alone. Naming Claude authorizes
+  spending the Claude plan, including when Claude Code coordinates.
+- `/prun agy claude <task>` lets the coordinator choose from Agy and Claude.
+  `/prun claude codex grok <task>` selects those three without Agy.
+
+The coordinator assigns work within the selected pool by task requirements, worker capabilities,
+available quota and current load. The split can be uneven and some executors may stay
+idle. If the user requests participation from specific executors, include them.
+
+The coordinator may send the same task to multiple workers for independent checks or competing
+drafts, even for a single question. For example, two workers can verify a paper's central claim
+independently while another checks its references. Give each run a distinct unit ID, prompt file,
+workspace and result path. Compare the evidence, resolve discrepancies and integrate once.
+
+When both Agy and Claude participate, pass `--no-balance` to each Agy dispatch. This keeps
+the default Agy family from switching to a second-pool Claude model while preserving family
+upgrades and quota checks. Explicit model overrides still apply.
+
+All dispatchers use the registry's `prun-worker` role. Claude uses the Workflow defaults, the
+`worker` model and `interactive` effort, unless overridden. An unreadable registry fails the
+dispatch. Queue or report failures instead of silently switching executors. On an Agy network or
+login failure, offer Grok as an opt-in alternative. Never use native subagents, Workflows, or hand-typed `codex exec` for units.
+
+- **Session-internal tools stay outside the fan-out.** Workers cannot use the coordinator's
   MCP, email connectors, or Artifact tool. Gather what a unit needs from those tools in the
   coordinating session before dispatch, and put it in the unit prompt; leave a small action that
   needs them to the coordinator as one inline step. A task whose substantive work needs those tools
@@ -89,7 +86,7 @@ Rules:
   a follow-up rather than idling, provided it discharges real work: an acceptance criterion the
   result left open, a claim made without evidence, a source cited but not fetched, a check proposed
   but not run, or the next independent unit in the queue. A slower sibling alone is no reason to
-  invent work. `--continue-from <state-dir>` resumes the same conversation so the follow-up keeps
+  invent work. Where supported, `--continue-from <state-dir>` resumes the same conversation so the follow-up keeps
   its context; a fresh prompt with a fresh result path is the alternative. Record each follow-up in
   the ledger like any other unit.
 - **The active session stays the coordinator, never a unit.** Either Claude Code or Codex coordinates
@@ -100,14 +97,12 @@ arbitrary low worker cap.
 
 ## Concurrency
 
-The orchestrator decides the unit count autonomously. Partition the task by **dependency
-structure** (split only along genuinely independent boundaries) and **balanced workload**
-(roughly equal-sized units, each worth a full worker run). Do not target a fixed number or cap
-artificially: a dozen-plus in parallel is fine when the task genuinely decomposes that way.
+The coordinator decides how many independent units are useful, including parallel attempts
+at the same task. A dozen or more can run together when the work warrants it.
 
 Two soft bounds, not hard rules: local CPU/RAM (enough concurrent workers eventually contend and
-the excess queues) and the headroom of the Agy pool, which `agent-quota` reads for both groups,
-with snapshot age and reset times. The usual real ceiling is **integration bandwidth**, since the
+the excess queues) and the headroom of each selected pool. Check `agent-quota` for remaining
+capacity, snapshot age and reset times. The usual real ceiling is **integration bandwidth**, since the
 orchestrator must read and reconcile every result, so prefer fewer well-scoped units over many tiny
 ones: over-splitting wastes worker startup and tends to produce thin results. Dispatch in batches
 that fit the runtime's concurrent-worker limit and the available quota, and leave the rest queued;
@@ -121,10 +116,10 @@ branch/tag mutation, `reset --hard`, `clean`). Everything else is allowed. The f
 **the coordinating session integrating the results and the user deciding**; workers never touch the
 real repo history.
 
-This is enforced structurally, not by trust:
+Use disposable workspaces to keep changes away from the original checkout.
 
 - **Read-only / research units** run from a per-unit scratch cwd, so accidental writes stay out of
-  the repo. `dispatch-task-agy.py` does this by default.
+  the repo. Both `dispatch-task-agy.py` and `dispatch-task-claude.py` do this by default.
 - **Code-writing units** run inside a **throwaway local clone** of the repo with its remote removed:
   ```
   git clone --local --no-hardlinks -c core.longpaths=true <repo> <clone-dir>
@@ -132,7 +127,9 @@ This is enforced structurally, not by trust:
   ```
   Review `git -C <clone-dir> diff` and check for untracked files before integration.
 
-**The worker's environment is scrubbed.** `dispatch-task-agy.py` builds the child environment
+**Worker environments.** `dispatch-task-claude.py` removes parent session variables and
+credentials except for its login and explicit overrides (see [Claude](references/claude-executor.md)).
+`dispatch-task-agy.py` builds the child environment
 with `worker_env()`, which drops every name containing `KEY`, `TOKEN`, `SECRET`, `PASSWORD`,
 `PASSWD`, `CREDENTIAL`, `APIKEY`, or `AUTH`, and every name starting `AWS_`. `ANTIGRAVITY_*` is
 kept, because the CLI's own session plumbing lives there. The names withheld from a run are
@@ -144,28 +141,26 @@ environment once, in an `env` command or a traceback, for a live key to enter a 
 context: on 2026-09-20 a scan found two live credentials in 18 Agy conversations. The Codex
 dispatcher does not scrub, because Codex may authenticate from its environment.
 
-Beyond that: the user writes the prompts, the clone has no path to the real remotes, and the
-session plus the user are the integration gate. Scrubbing removes the credential class of
-accident; it is not a sandbox, and a worker can still read any file the user can.
+The coordinator reviews changes before integration. A disposable workspace and a scrubbed
+environment do not sandbox the worker. It can still read any file the user can.
 
 ## Flow
 
-1. **Gate**: confirm the task splits into independent, checkable units. Else use a single worker.
+1. **Gate**: identify independent tasks, checks or alternative drafts that can run in parallel.
 2. **Decompose**: write one prompt per unit. State the task; for a code-writing unit, that the
    working dir is a throwaway clone to edit freely but **not** commit or push; that the unit writes
    a result summary to its result file (a fresh path, in one write).
-3. **Assign**: every unit goes to Agy, except a unit the user named for Codex or Grok. Gather anything a unit
-   needs from session-internal tools first and write it into that unit's prompt. Pick read-only
-   (scratch) or code-writing (clone) mode, and record the mode in the ledger.
-4. **Dispatch in parallel**: run `<python> scripts/dispatch-task-agy.py` concurrently for each
-   unit (`bash scripts/dispatch-task.sh` for a Codex unit, `<python> scripts/dispatch-task-grok.py`
-   for a Grok unit). Use `run_in_background=true` in Claude Code or separate resumable exec sessions
-   in Codex. Keep each handle or exit status and its `STATE-DIR` line.
+3. **Assign**: apply Routing above. Gather any session-only inputs first. Record each executor
+   and workspace in the ledger. Group attempts at the same task together.
+4. **Dispatch in parallel**: use the dispatcher in the executor table. Run Python scripts with
+   `<python>` and shell scripts with Bash. For Claude, follow
+   [the Claude invocation](references/claude-executor.md). Use `run_in_background=true` in
+   Claude Code or separate resumable exec sessions in Codex. Keep each handle or exit status and its `STATE-DIR` line.
    With no `--mode`, `dispatch-task-agy.py` runs `accept-edits` with `--dangerously-skip-permissions` in a scratch
-   directory it creates. A caller-supplied workspace, meaning `PRUN_SCRATCH_CWD` (a throwaway clone
+   directory it creates. For Agy, a caller-supplied workspace, meaning `PRUN_SCRATCH_CWD` (a throwaway clone
    for a code-writing unit) or `--add-dir` (a clone or snapshot the unit should see), requires an
    explicit `--mode accept-edits` or `--mode plan`, so the write-capable mode is a named choice for
-   any directory the dispatcher did not create. `--continue-from <state-dir>` resumes an earlier
+   any directory the dispatcher did not create. Agy's `--continue-from <state-dir>` resumes an earlier
    unit's conversation for a follow-up turn.
 5. **Monitor**: run `bash scripts/monitor.sh <state-dir> ...` (`monitor.ps1` on Windows). Pass literal paths from dispatch. In Codex, wait on the resumable shell handle. Claude Code uses `run_in_background=true`. The monitor returns on the first event:
    all done, any unit **stalled** (tail no-growth for `PRUN_STALL_THRESHOLD`, default 10 min), or any
@@ -180,12 +175,13 @@ accident; it is not a sandbox, and a worker can still read any file the user can
    nonblank final status other than `SUCCESS` also fails the unit; a missing or blank final status
    counts as success, so an older Agy keeps working. A worker-written non-empty result is kept, and
    a closing response goes beside it. Only when no such worker result exists does a missing, empty,
-   or sub-20-byte final response fail the unit. A monitor or gather `DONE` is not enough: check
+   or sub-20-byte final response fail the unit. Claude requires a successful terminal result event. A monitor or gather `DONE` is not enough: check
    dispatcher completion and the backend's result evidence before accepting the result, and never
-   let a `SUCCESS` event override an observed nonzero exit. Re-dispatch or ask when no usable
-   result remains. If any dispatched unit still has no usable result, do not integrate the partial
-   set. Then read each accepted result and clone diff, integrate the wanted changes, run
-   verification, and handle staging, commit, and push per the user's instructions and repo
+   let a `SUCCESS` event override an observed nonzero exit. Report every failed attempt. If a
+   task lacks a usable result or a required independent check is missing, re-dispatch or ask
+   before integrating. A failed optional attempt does not block an otherwise complete task.
+   Read every result and diff. Compare parallel attempts, integrate chosen changes once,
+   run verification, and handle staging, commit, and push per the user's instructions and repo
    git-approval rules (never push or publish without explicit user approval).
 
 Resolve scripts via this order, first hit wins: `skills/prun/scripts/`, then

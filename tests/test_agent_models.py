@@ -144,8 +144,29 @@ class ResolveTests(TempRegistryCase):
         row = agent_models.resolve("claude", "worker", fixture())
         self.assertEqual((row["model"], row["effort"]), ("sonnet", "high"))
 
+    def test_claude_prun_worker_defaults_match_workflow_settings(self) -> None:
+        for override, expected in (
+            ({}, ("sonnet", "xhigh")),
+            ({"model": "opus"}, ("opus", "xhigh")),
+            ({"effort": "low"}, ("sonnet", "low")),
+        ):
+            with self.subTest(override=override):
+                data = fixture()
+                data["roles"]["interactive"]["claude"] = {"effort": "xhigh"}
+                if override:
+                    data["roles"]["prun-worker"]["claude"] = override
+                else:
+                    env = agent_models.rendered_settings({}, data)["env"]
+                    self.assertEqual(expected, (env["CLAUDE_CODE_SUBAGENT_MODEL"],
+                                                env["CLAUDE_CODE_EFFORT_LEVEL"]))
+                row = agent_models.resolve("claude", "prun-worker", data)
+                self.assertEqual(row["role"], "prun-worker")
+                self.assertEqual((row["model"], row["effort"]), expected)
+
     def test_partial_override_keeps_the_other_field(self) -> None:
-        row = agent_models.resolve("codex", "prun-worker", fixture())
+        data = fixture()
+        data["roles"]["worker"]["codex"] = {"model": "gpt-9-other"}
+        row = agent_models.resolve("codex", "prun-worker", data)
         self.assertEqual((row["model"], row["effort"]), ("gpt-9-test", "high"))
 
     def test_agy_interactive_has_slug_and_fallback_slug_but_no_second_slug(self) -> None:
@@ -1218,6 +1239,8 @@ class MapTests(unittest.TestCase):
             {("agy", "reviewer", "dispatch-gemini.py --print-model")},
         )
         self.assertIn(("grok", "prun-worker", "dispatch-task-grok"), self.readers("dispatch-task-grok.py"))
+        self.assertEqual(self.readers("dispatch-task-claude.py"),
+                         {("claude", "prun-worker", "dispatch-task-claude")})
         self.assertIn(("claude", "worker", "CLAUDE_CODE_SUBAGENT_MODEL"),
                       self.readers("follows CLAUDE_CODE_SUBAGENT_MODEL", ".js"))
         self.assertIn(("*", "reviewer", "/vet"), self.readers("then run /vet both on the staged batch"))

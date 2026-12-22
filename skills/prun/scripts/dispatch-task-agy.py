@@ -202,6 +202,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--result-file", required=True)
     parser.add_argument("--unit-id", required=True)
     parser.add_argument(
+        "--no-balance", action="store_true",
+        help="Skip cross-pool balancing for mixed Agy and Claude batches",
+    )
+    parser.add_argument(
         "--mode",
         choices=("plan", "accept-edits"),
         default=None,
@@ -1276,7 +1280,7 @@ def main(argv: list[str] | None = None) -> int:
     model = os.environ.get("ANTIGRAVITY_DISPATCH_MODEL", default_model).strip()
     named_model = os.environ.get("ANTIGRAVITY_DISPATCH_MODEL", "").strip()
     # A model the caller named is a choice the meters do not overrule.
-    pinned_model = bool(named_model)
+    pinned_model = bool(named_model) or args.no_balance
     if not model or not effort:
         return fail("model and effort overrides must be non-empty")
     try:

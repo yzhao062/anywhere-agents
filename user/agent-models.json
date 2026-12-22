@@ -65,9 +65,6 @@
       "grok": {
         "effort": "medium",
         "model": "grok-4.7-medium-fast"
-      },
-      "claude": {
-        "model": "sonnet"
       }
     }
   }

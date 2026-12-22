@@ -1218,6 +1218,27 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
         self.assertIn("MODEL-BALANCE", (state_dir / "quota-note").read_text(encoding="utf-8"))
         self.assertTrue(target.is_file())
 
+    def test_mixed_batch_keeps_family_upgrades_without_switching_pools(self) -> None:
+        result, _ = self._run(
+            extra_args=["--no-balance"],
+            extra_env={
+                "AGY_QUOTA_CACHE": self._quota(gemini=0.2, second=1.0),
+                "MOCK_AGY_MODELS": "gemini-3.9-flash-high\n" + self.module.SECOND_MODEL,
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        argv = json.loads((self.log / "args.json").read_text(encoding="utf-8"))
+        self.assertIn("gemini-3.9-flash-high", argv)
+        self.assertNotIn(self.module.SECOND_MODEL, argv)
+
+    def test_mixed_batch_still_stops_on_exhaustion(self) -> None:
+        result, _ = self._run(
+            extra_args=["--no-balance"],
+            extra_env={"AGY_QUOTA_CACHE": self._quota(gemini=0.0, second=1.0)},
+        )
+        self.assertEqual(result.returncode, 75, result.stderr)
+        self.assertFalse((self.log / "args.json").is_file())
+
     def test_an_empty_gemini_group_moves_an_unpinned_unit_rather_than_stopping_it(self) -> None:
         # The lead here is under the margin, so only the empty own group moves
         # the unit. This is the case that used to exit 75 and stall a batch.
