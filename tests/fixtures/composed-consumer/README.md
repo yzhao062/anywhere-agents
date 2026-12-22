@@ -5,7 +5,7 @@ Fixed copies of the three passive pack bodies the maintainer's consumers compose
 | Pack | Source | Path | Bytes | SHA-256 |
 |---|---|---|---|---|
 | `agent-style` | github.com/yzhao062/agent-style at `v0.9.0` | `docs/rule-pack-compact.md` | 22,544 | `169f0576e4aaf51faae3207ae7ff5ab91c0f4afb862487b120ee9f6e17d3077c` |
-| `profile` | github.com/yzhao062/agent-pack (compact bodies, 2026-11-22) | `docs/rule-pack-compact.md` | 4,405 | `2a41459cd8e4bb4c91540cfce1ac7ea6d2da24a6a5b4ca1c6472bf2214f6e2a5` |
+| `profile` | github.com/yzhao062/agent-pack (compact bodies, 2026-12-22) | `docs/rule-pack-compact.md` | 4,401 | `a8b109b43555e0a1596a6b616c085d4cf869c304cf88cc062880294b09d14560` |
 | `paper-workflow` | github.com/yzhao062/agent-pack (compact bodies, 2026-11-22) | `docs/paper-workflow-compact.md` | 7,520 | `4167652ed836b25c1013a833579703528c08fd4a557621ffeaf02462036b21c7` |
 
 The composition order is the order consumers use: the bundled `agent-style` first, then the two `agent-pack` packs from `agent-config.yaml`.
