@@ -8,7 +8,7 @@
     },
     "codex": {
       "model": "gpt-6.3-astra",
-      "effort": "medium"
+      "effort": "high"
     },
     "agy": {
       "model": "gemini-4-neon",
