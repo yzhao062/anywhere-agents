@@ -2949,6 +2949,17 @@ def _format_source(ident):
     return src or out_ref
 
 
+def _status_prefix(glyph: str, stream) -> str:
+    """Omit decorative icons when redirected output uses a legacy code page."""
+    encoding = getattr(stream, "encoding", None)
+    if encoding:
+        try:
+            glyph.encode(encoding)
+        except UnicodeEncodeError:
+            return ""
+    return glyph + " "
+
+
 def _print_verify_table(rows, env_var_value, file=None):
     """Print the verify output table to stdout."""
     if file is None:
@@ -2970,7 +2981,7 @@ def _print_verify_table(rows, env_var_value, file=None):
     def _status(row):
         state = row["state"]
         glyph = _STATE_GLYPHS.get(state, "[?]")
-        status = f"{glyph} {state}"
+        status = _status_prefix(glyph, file) + state
         if row.get("bundled_default") and state == _VERIFY_STATE_DEPLOYED:
             status += " (bundled default)"
         return status
@@ -3223,7 +3234,7 @@ def _pack_verify(user_config_path, project_root, args):
         # surface in fresh consumer-facing output.
         print("", file=sys.stdout)
         print(
-            f"ℹ {update_count} pack(s) have updates available "
+            f"{_status_prefix('ℹ', sys.stdout)}{update_count} pack(s) have updates available "
             "(run `anywhere-agents` to apply).",
             file=sys.stdout,
         )
@@ -3537,7 +3548,7 @@ def _pack_verify_fix(user_config_path, project_root, args):
                     "`anywhere-agents`."
                 )
                 return rc
-            print("✓ Deployed.", file=sys.stdout)
+            print(_status_prefix("✓", sys.stdout) + "Deployed.", file=sys.stdout)
             return 0
         unresolved = ", ".join(
             f"{r['name']} ({r['state']})" for r in sorted(
@@ -3724,7 +3735,7 @@ def _pack_verify_fix(user_config_path, project_root, args):
         return rc
     repaired = len(user_only_rows) + len(project_only_rows)
     print(
-        f"✓ Repaired {repaired} mismatches; deployed.",
+        f"{_status_prefix('✓', sys.stdout)}Repaired {repaired} mismatches; deployed.",
         file=sys.stdout,
     )
     return 0

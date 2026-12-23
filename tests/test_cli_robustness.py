@@ -592,7 +592,7 @@ class OfflineRepairTests(unittest.TestCase):
     """A direct ``pack verify --fix`` runs no shell bootstrap and keeps working
     offline from the project's rule-pack cache."""
 
-    def _fix_offline(self, tmp: str, *, cached: bool):
+    def _fix_offline(self, tmp: str, *, cached: bool, encoding: str):
         base = Path(tmp).resolve()
         root = base / "project"
         config = root / ".agent-config"
@@ -610,29 +610,34 @@ class OfflineRepairTests(unittest.TestCase):
                 hashlib.sha256(body).hexdigest(), encoding="utf-8")
         env = _offline_env(base)
         env["PYTHONPATH"] = str(ROOT / "packages" / "pypi")
+        env["PYTHONIOENCODING"] = encoding + ":strict"
         result = subprocess.run(
             [sys.executable, "-m", "anywhere_agents.cli",
              "pack", "verify", "--fix", "--yes"],
-            cwd=str(root), env=env, capture_output=True, encoding="utf-8",
-            errors="replace", timeout=SUBPROCESS_TIMEOUT,
+            cwd=str(root), env=env, capture_output=True, encoding=encoding,
+            timeout=SUBPROCESS_TIMEOUT,
         )
         return root, result
 
     def test_cached_rule_pack_deploys_offline(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root, result = self._fix_offline(tmp, cached=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("using cached", result.stderr)
-            self.assertIn(
-                "# cached writing rules",
-                (root / "AGENTS.md").read_text(encoding="utf-8"))
+        for encoding in ("utf-8", "cp1252"):
+            with self.subTest(encoding=encoding), tempfile.TemporaryDirectory() as tmp:
+                root, result = self._fix_offline(tmp, cached=True, encoding=encoding)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("using cached", result.stderr)
+                self.assertIn("missing", result.stdout)
+                self.assertIn(
+                    "# cached writing rules",
+                    (root / "AGENTS.md").read_text(encoding="utf-8"))
 
     def test_missing_cache_fails_offline(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root, result = self._fix_offline(tmp, cached=False)
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertNotIn("nothing to repair", result.stdout)
-            self.assertFalse((root / "AGENTS.md").exists())
+        for encoding in ("utf-8", "cp1252"):
+            with self.subTest(encoding=encoding), tempfile.TemporaryDirectory() as tmp:
+                root, result = self._fix_offline(tmp, cached=False, encoding=encoding)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertNotIn("nothing to repair", result.stdout)
+                self.assertFalse((root / "AGENTS.md").exists())
 
 
 class BootstrapMainBannerRenderTests(unittest.TestCase):
