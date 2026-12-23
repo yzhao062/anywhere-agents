@@ -340,6 +340,7 @@ class DispatchTaskGrokTests(unittest.TestCase):
             if line.startswith("STATE-DIR "):
                 state_dir = Path(line.split(" ", 1)[1].strip())
                 self.state_dirs.append(state_dir)
+                self.assertEqual((state_dir / "dispatch-exit").read_bytes(), f"{proc.returncode}\n".encode())
                 break
         return proc, state_dir
 
@@ -835,9 +836,8 @@ class DispatchTaskGrokTests(unittest.TestCase):
         self.assertIn("MONITOR-EVENT all-done", mon_ok.stdout)
         self.assertIn(f"UNIT {state_ok.name} done", mon_ok.stdout)
 
-        target_from_state = (state_ok / "result-file").read_text(encoding="utf-8").strip()
         gath_ok = subprocess.run(
-            ["bash", str(GATHER_SH), target_from_state],
+            ["bash", str(GATHER_SH), str(state_ok)],
             env=fast_env,
             stdin=subprocess.DEVNULL,
             capture_output=True,

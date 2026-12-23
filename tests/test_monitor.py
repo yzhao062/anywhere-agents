@@ -55,7 +55,7 @@ class _MonitorContractMixin:
     SHELL_KIND: str = ""
 
     def _make_state_dir(self, base, name, *, result=None, tail="x\n",
-                        dispatch_pid=None, backdate=True) -> Path:
+                        dispatch_pid=None, backdate=True, code=0) -> Path:
         sd = Path(base) / name
         sd.mkdir(parents=True, exist_ok=True)
         (sd / "tail").write_text(tail, encoding="utf-8")
@@ -63,6 +63,8 @@ class _MonitorContractMixin:
         (sd / "result-file").write_text(str(rpath) + "\n", encoding="utf-8")
         if result is not None:
             rpath.write_text(result, encoding="utf-8")
+            if code is not None:
+                (sd / "dispatch-exit").write_bytes(f"{code}\n".encode())
             if backdate:
                 # Backdate so (now - mtime) >= stable window even at window=0.
                 past = time.time() - 5
@@ -88,6 +90,32 @@ class _MonitorContractMixin:
                               check=False, timeout=proc_timeout)
 
     # --- contract ---------------------------------------------------------
+
+    def test_unverified_partial_retry_and_success_are_distinct(self) -> None:
+        with _temp_dir() as td:
+            dead = _dead_pid()
+            legacy = self._make_state_dir(td, "legacy", dispatch_pid=dead, result="partial", code=None)
+            (legacy / "dispatch-exit.tmp").write_bytes(b"0\n")
+            partial = self._make_state_dir(td, "partial", result="half", code=70)
+            invalid = self._make_state_dir(td, "invalid", result="half", code="0\n70")
+            retry = self._make_state_dir(td, "retry", result="complete")
+            missing = self._make_state_dir(td, "missing", result="disappeared")
+            (Path(td) / "missing.result.md").unlink()
+            r = self._run_monitor([legacy, partial, invalid, retry, missing])
+            self.assertEqual(r.returncode, 3, r.stdout)
+            self.assertIn("legacy unverified(no-exit)", r.stdout)
+            self.assertIn("partial failed(dispatch-exit)", r.stdout)
+            self.assertIn("invalid failed(dispatch-exit)", r.stdout)
+            self.assertIn("retry done", r.stdout)
+            self.assertIn("missing failed(missing-result)", r.stdout)
+            self.assertEqual((Path(td) / "partial.result.md").read_text(), "half")
+
+    def test_live_dispatch_cannot_finish_on_early_worker_output(self) -> None:
+        with _temp_dir() as td:
+            state = self._make_state_dir(td, "early", result="draft", code=None, dispatch_pid=os.getpid())
+            r = self._run_monitor([state])
+            self.assertEqual(r.returncode, 3, r.stdout)
+            self.assertIn("MONITOR-EVENT stall", r.stdout)
 
     def test_all_done_exits_zero(self) -> None:
         with _temp_dir() as td:

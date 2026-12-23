@@ -233,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
         prun.atomic_publish(result, text, session)
     if code:
         print(f"dispatch-task-claude: {reason}", file=sys.stderr)
+    prun.atomic_publish(state / "dispatch-exit", f"{code}\n", session)
     return code
 
 

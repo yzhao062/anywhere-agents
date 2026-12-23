@@ -39,6 +39,76 @@
 # sections 8 and 17 for the canonical setup):
 #   ssh spark 'bash -s' < scripts/remote-smoke.sh
 
+# Also sourced by pre-push-smoke.sh. Keep this script standalone for ssh ... 'bash -s'.
+normalize_skill_names() {
+  sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/[.]$//' -e 's/^`\([^`]*\)`$/\1/'
+}
+
+probe_agent() {
+  local host="$1" probe prompt answer skill rc
+  for probe in config roster; do
+    if [ "$probe" = config ]; then
+      if [ "$CONFIG_PROBE" = 0 ]; then
+        skip "AGENTS.md does not state the vet alias; config probe skipped"
+        continue
+      fi
+      prompt="$CONFIG_PROMPT"
+    else
+      prompt="$ROSTER_PROMPT"
+    fi
+
+    # Each probe gets a fresh final-answer file. Never match a prompt, trace or stderr.
+    answer="$PROBE_DIR/$host-$probe"
+    rc=0
+    if [ "$host" = codex ]; then
+      codex exec -o "$answer" "$prompt" </dev/null >/dev/null || rc=$?
+    elif [ "$probe" = config ]; then
+      claude -p "$prompt" --tools "" </dev/null >"$answer" || rc=$?
+    else
+      claude -p "$prompt" </dev/null >"$answer" || rc=$?
+    fi
+    if [ "$rc" -ne 0 ] || [ ! -s "$answer" ]; then
+      red "FAIL: $host $probe exited $rc or returned no answer"
+      return 1
+    fi
+    if [ "$probe" = config ]; then
+      if [ "$(normalize_skill_names <"$answer")" != "$CONFIG_EXPECT" ]; then
+        red "FAIL: $host did not answer $CONFIG_EXPECT"
+        return 1
+      fi
+    else
+      tr ',' '\n' <"$answer" | normalize_skill_names >"$answer.names" || return 1
+      for skill in "${EXPECTED_SKILLS[@]}"; do
+        if ! grep -Fxq -- "$skill" "$answer.names"; then
+          red "FAIL: $host roster missing $skill"
+          return 1
+        fi
+      done
+    fi
+    pass "$host $probe"
+  done
+}
+
+run_agent_probes() {
+  local host outcome claude_status=SKIP codex_status=SKIP
+  local PROBE_DIR
+  PROBE_DIR=$(mktemp -d "$TMPDIR/probes.XXXXXXXX") || return 1
+  for host in claude codex; do
+    if ! command -v "$host" >/dev/null 2>&1; then
+      skip "$host CLI not on PATH"
+      continue
+    fi
+    if probe_agent "$host"; then outcome=PASS; else outcome=FAIL; fi
+    if [ "$host" = claude ]; then claude_status=$outcome; else codex_status=$outcome; fi
+  done
+  echo "Summary: Claude=$claude_status Codex=$codex_status"
+  [ "$claude_status" != FAIL ] && [ "$codex_status" != FAIL ]
+}
+
+if [[ -n "${BASH_SOURCE[0]:-}" && "${BASH_SOURCE[0]:-}" != "$0" ]]; then
+  return 0
+fi
+
 set -euo pipefail
 
 # --- Configurable ------------------------------------------------------------
@@ -172,6 +242,32 @@ for skill in "${EXPECTED_SKILLS[@]}"; do
   pass "$f"
 done
 
+next_step "Codex skill links present"
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    skip "Codex skill links are not created on Windows"
+    ;;
+  *)
+    if [ -L ".agents/skills" ]; then
+      fail ".agents/skills must be a directory of per-skill symlinks, not a symlink"
+    fi
+    for skill in "${EXPECTED_SKILLS[@]}"; do
+      [ -f ".claude/skills/$skill/SKILL.md" ] || fail "missing .claude/skills/$skill/SKILL.md"
+      link=".agents/skills/$skill"
+      if [ ! -L "$link" ]; then
+        fail "missing Codex skill symlink $link"
+      fi
+      target=$(readlink "$link")
+      case "$target" in
+        "../../.claude/skills/$skill"|"../../skills/$skill") ;;
+        *) fail "unexpected Codex skill link target for $link: $target (expected ../../.claude/skills/$skill or ../../skills/$skill)" ;;
+      esac
+      [ -f "$link/SKILL.md" ] || fail "broken Codex skill link $link (missing SKILL.md)"
+      pass "$link -> $target"
+    done
+    ;;
+esac
+
 next_step "User-level hooks deployed"
 HOOK_FILES=(
   "$HOME/.claude/hooks/guard.py"
@@ -208,62 +304,7 @@ for f in CLAUDE.md agents/codex.md; do
   pass "$f carries the marker"
 done
 
-# --- 4. Claude Code single-turn agent test -----------------------------------
-next_step "Claude Code single-turn: config probe, then skill roster"
-if command -v claude >/dev/null 2>&1; then
-  # Redirect stdin from /dev/null so claude -p does not consume the
-  # remainder of this script when invoked via `ssh 'bash -s' < script`.
-  # --tools "" leaves the model nothing but its loaded instructions; it is
-  # variadic, so it comes after the prompt or it swallows it.
-  resp=$(claude -p "$CONFIG_PROMPT" --tools "" </dev/null 2>&1 || true)
-  printf 'config probe response:\n%s\n' "$resp"
-  if ! grep -q "$CONFIG_EXPECT" <<<"$resp"; then
-    fail "Claude did not answer $CONFIG_EXPECT from CLAUDE.md (is the file loaded?)"
-  fi
-  pass "Claude answered the config probe from CLAUDE.md"
-  resp=$(claude -p "$ROSTER_PROMPT" </dev/null 2>&1 || true)
-  printf 'roster response:\n%s\n' "$resp"
-  missing=()
-  for s in "${EXPECTED_SKILLS[@]}"; do
-    if ! grep -q "$s" <<<"$resp"; then
-      missing+=("$s")
-    fi
-  done
-  if [ "${#missing[@]}" -gt 0 ]; then
-    fail "Claude response missing: ${missing[*]}"
-  fi
-  pass "Claude mentioned all ${#EXPECTED_SKILLS[@]} shipped skills"
-else
-  skip "claude CLI not on PATH; skipping Claude agent test"
-fi
-
-# --- 5. Codex single-turn agent test ----------------------------------------
-next_step "Codex single-turn: config probe, then skill roster"
-if command -v codex >/dev/null 2>&1; then
-  # Same stdin-redirect guard as the Claude step; codex exec may also read
-  # stdin if not redirected.
-  resp=$(codex exec "$CONFIG_PROMPT" </dev/null 2>&1 || true)
-  printf 'config probe response:\n%s\n' "$resp"
-  if ! grep -q "$CONFIG_EXPECT" <<<"$resp"; then
-    fail "Codex did not answer $CONFIG_EXPECT from AGENTS.md (is the file loaded?)"
-  fi
-  pass "Codex answered the config probe from AGENTS.md"
-  resp=$(codex exec "$ROSTER_PROMPT" </dev/null 2>&1 || true)
-  printf 'roster response:\n%s\n' "$resp"
-  missing=()
-  for s in "${EXPECTED_SKILLS[@]}"; do
-    if ! grep -q "$s" <<<"$resp"; then
-      missing+=("$s")
-    fi
-  done
-  if [ "${#missing[@]}" -gt 0 ]; then
-    fail "Codex response missing: ${missing[*]}"
-  fi
-  pass "Codex mentioned all ${#EXPECTED_SKILLS[@]} shipped skills"
-else
-  skip "codex CLI not on PATH; skipping Codex agent test"
-fi
-
-# --- Done --------------------------------------------------------------------
-bold ""
-green "=== remote-smoke: ALL CHECKS PASSED ==="
+next_step "Check agent configuration and skill rosters"
+CONFIG_PROBE=1
+run_agent_probes || exit 1
+green "=== remote-smoke: all executed checks passed ==="

@@ -567,8 +567,8 @@ _ledger_write() {
   _ledger_phase=$(_ledger_esc "$_ledger_last_phase")
   printf '{"schema":1,"emitted_by":"bootstrap.sh","run_id":"%s","started_at":"%s","upstream":"%s","completed":%s,"last_phase":"%s","steps":[%s]}\n' \
     "$_ledger_run_id" "$_ledger_started" "$_ledger_upstream" "$_ledger_completed" \
-    "$_ledger_phase" "${_LEDGER_STEPS:-}" > .agent-config/last-run.json.tmp 2>/dev/null &&
-    mv -f .agent-config/last-run.json.tmp .agent-config/last-run.json 2>/dev/null || true
+    "$_ledger_phase" "${_LEDGER_STEPS:-}" > ".agent-config/last-run.json.$$.tmp" 2>/dev/null &&
+    mv -f ".agent-config/last-run.json.$$.tmp" .agent-config/last-run.json 2>/dev/null || true
 }
 
 _ledger_init() {
@@ -714,7 +714,17 @@ _render_banner_report() {
   "$_rb_py" .agent-config/repo/scripts/render_banner.py --root . --bootstrap-rc "$_rb_rc" >/dev/null 2>&1 || true
   return 0
 }
-trap '_bootstrap_rc=$?; _render_banner_report "$_bootstrap_rc"; exit $_bootstrap_rc' EXIT
+# Per-run staging directory for the fetch phase, removed however the run ends.
+_fetch_stage=""
+_fetch_lock=.agent-config/fetch.lock
+_fetch_owner=""
+_release_fetch() {
+  if [ -n "$_fetch_owner" ]; then
+    rmdir "$_fetch_owner" && rmdir "$_fetch_lock"
+    _fetch_owner=""
+  fi
+}
+trap '_bootstrap_rc=$?; _release_fetch; [ -z "$_fetch_stage" ] || rm -r -- "$_fetch_stage" </dev/null; _render_banner_report "$_bootstrap_rc"; exit $_bootstrap_rc' EXIT
 
 check_git_preflight
 [ -n "${AGENT_CONFIG_PREFLIGHT_TEST:-}" ] && exit 0
@@ -976,19 +986,18 @@ maybe_update_grok_cli() {
 
 # Legacy AC -> AA migration for direct shell-bootstrap runs. If the
 # persisted upstream or cached repo origin still points at agent-config
-# and the caller did not pass an explicit upstream, delete the old cache
-# so the normal clone path below re-clones anywhere-agents.
+# and the caller did not pass an explicit upstream, clone anywhere-agents
+# afresh. The old cache is replaced only after that clone succeeds.
 _legacy_ac=0
 if [ -z "$_POS_UPSTREAM" ] && [ -z "${AGENT_CONFIG_UPSTREAM:-}" ]; then
   if [ -f .agent-config/upstream ] && [ "$(tr -d '\r\n\t ' < .agent-config/upstream)" = "yzhao062/agent-config" ]; then
     _legacy_ac=1
-  elif [ -f .agent-config/repo/.git/config ] && git -C .agent-config/repo remote get-url origin 2>/dev/null | grep -Eiq '(^|[:/])yzhao062/agent-config(\.git)?/?$'; then
+  elif [ -f .agent-config/repo/.git/config ] && git -C .agent-config/repo --git-dir=.git remote get-url origin 2>/dev/null | grep -Eiq '(^|[:/])yzhao062/agent-config(\.git)?/?$'; then
     _legacy_ac=1
   fi
 fi
 if [ "$_legacy_ac" = "1" ]; then
   printf '%s\n' '[anywhere-agents] Migrating from agent-config bootstrap to anywhere-agents...' >&2
-  rm -rf .agent-config/repo .agent-config/upstream .agent-config/bootstrap.sh .agent-config/bootstrap.ps1
 fi
 
 # Resolve Python once before the network-backed fetch and this run's user-level
@@ -1004,33 +1013,110 @@ if [ -n "$_POS_UPSTREAM" ]; then
   UPSTREAM="$_POS_UPSTREAM"
 elif [ -n "${AGENT_CONFIG_UPSTREAM:-}" ]; then
   UPSTREAM="$AGENT_CONFIG_UPSTREAM"
-elif [ -f .agent-config/upstream ]; then
+elif [ "$_legacy_ac" != "1" ] && [ -f .agent-config/upstream ]; then
   UPSTREAM="$(tr -d '\r\n' < .agent-config/upstream)"
 fi
 UPSTREAM="${UPSTREAM:-yzhao062/anywhere-agents}"
 mkdir -p .agent-config
-printf '%s' "$UPSTREAM" > .agent-config/upstream
+# A persisted upstream is part of the last usable configuration, so a new value
+# replaces it only after a fetch from it succeeds. With nothing persisted yet,
+# record the request now so that the next run retries the same upstream.
+[ -f .agent-config/upstream ] || printf '%s' "$UPSTREAM" > .agent-config/upstream
 _LEDGER_UPSTREAM="$UPSTREAM"
-_ledger_target .agent-config/upstream
 _ledger_step preflight repo ok
 
-mkdir -p .agent-config .claude/commands
-curl -sfL "https://raw.githubusercontent.com/$UPSTREAM/main/AGENTS.md" -o .agent-config/AGENTS.md
+# Every fetch operation below is checked. A failure ends the run before anything
+# is composed or deployed, which leaves the previous configuration in use.
+_repo=.agent-config/repo
 
-# Sparse clone moved up (before composing the root AGENTS.md): the rule-pack
-# manifest and composer helper live inside .agent-config/repo/ and must be
-# present before we branch on opt-in.
+_fetch_failed() {
+  printf '[anywhere-agents] fetch failed: %s (rc=%s). Stopped before composing rules or deploying skills.\n' "$2" "$1" >&2
+  _ledger_step fetch repo failed "$1" "$2"
+  exit 1
+}
+
+# Pin git to the checkout's own .git. With a plain -C, a damaged cache makes git
+# search upward and run set-url, pull and sparse-checkout on the consumer repo.
+_cache_git() {
+  _cg_dir=$1
+  shift
+  git -C "$_cg_dir" --git-dir=.git --work-tree=. "$@"
+}
+
+_fetch_stage=$(mktemp -d .agent-config/.fetch.XXXXXX) || _fetch_failed $? "could not create a staging directory"
+
+# Bash and PowerShell contend for the same path. Reclaim only a dead
+# Bash owner's exact entry. A simultaneous waiter cannot remove a new owner.
+_waited=0
+until mkdir "$_fetch_lock" 2>/dev/null; do
+  if [ -d "$_fetch_lock" ] && [ ! -L "$_fetch_lock" ]; then
+    for _entry in "$_fetch_lock"/bash-*; do
+      [ -d "$_entry" ] || continue
+      _pid=${_entry##*/bash-}
+      case "$_pid" in ''|*[!0-9]*) continue ;; esac
+      if ! _probe=$(export LC_ALL=C; kill -0 "$_pid" 2>&1) && [[ "$_probe" == *"No such process"* ]]; then
+        rmdir "$_entry" 2>/dev/null && rmdir "$_fetch_lock" 2>/dev/null
+      fi
+    done
+  fi
+  [ "$_waited" -lt 60 ] || _fetch_failed 1 "fetch.lock busy; remove it only after confirming no fetch is running"
+  sleep 1
+  _waited=$((_waited + 1))
+done
+mkdir "$_fetch_lock/bash-$$" || _fetch_failed $? "could not record fetch owner"
+_fetch_owner="$_fetch_lock/bash-$$"
+
 REPO_URL="https://github.com/$UPSTREAM.git"
-if [ -d .agent-config/repo/.git ]; then
-  git -C .agent-config/repo remote set-url origin "$REPO_URL"
-  git -C .agent-config/repo pull --ff-only
+if [ -d .agent-config/repo/.git ] && [ "$_legacy_ac" != "1" ]; then
+  _checkout=$_repo
+  _cache_git "$_checkout" remote set-url origin "$REPO_URL" || _fetch_failed $? "git remote set-url"
 else
-  git clone --depth 1 --filter=blob:none --sparse "$REPO_URL" .agent-config/repo
+  # Clone beside the cache, so a failed or interrupted clone is never mistaken
+  # for a usable one.
+  _checkout="$_fetch_stage/repo"
+  git clone --depth 1 --filter=blob:none --sparse "$REPO_URL" "$_checkout" || _fetch_failed $? "git clone"
+  # Cone mode keeps root files such as AGENTS.md checked out; git before 2.37
+  # does not choose it by default.
+  _cache_git "$_checkout" sparse-checkout init --cone || _fetch_failed $? "git sparse-checkout init"
 fi
-git -C .agent-config/repo sparse-checkout set skills .claude scripts user bootstrap
+_cache_git "$_checkout" sparse-checkout set skills .claude scripts user bootstrap || _fetch_failed $? "git sparse-checkout set (if this repeats, move $_repo aside and re-run)"
+if [ "$_checkout" = "$_repo" ]; then
+  _cache_git "$_checkout" pull --ff-only || _fetch_failed $? "git pull --ff-only (if this repeats while online, move $_repo aside and re-run)"
+fi
+
+# Take AGENTS.md from the same checkout as the scripts and skills. The raw
+# download is for a checkout that has no root AGENTS.md.
+if [ -f "$_checkout/AGENTS.md" ]; then
+  cp "$_checkout/AGENTS.md" "$_fetch_stage/AGENTS.md" || _fetch_failed $? "copy AGENTS.md from the checkout"
+else
+  curl -sfL "https://raw.githubusercontent.com/$UPSTREAM/main/AGENTS.md" -o "$_fetch_stage/AGENTS.md" || _fetch_failed $? "AGENTS.md download"
+fi
+[ -s "$_fetch_stage/AGENTS.md" ] || _fetch_failed 1 "no usable AGENTS.md was fetched"
+
+# Publish the rules after checking the checkout. A warm pull updates the cache in place.
+if [ "$_checkout" != "$_repo" ]; then
+  if [ "$_legacy_ac" = "1" ] && [ -e "$_repo" ]; then
+    mv "$_repo" "$_fetch_stage/previous" || _fetch_failed $? "could not set the old cache aside"
+  fi
+  # rmdir removes an empty directory only.
+  [ ! -d "$_repo" ] || rmdir "$_repo" 2>/dev/null
+  [ ! -e "$_repo" ] || _fetch_failed 1 "$_repo exists but is not a git checkout; move it aside and re-run"
+  if ! mv "$_checkout" "$_repo"; then
+    if [ -e "$_fetch_stage/previous" ] && ! mv "$_fetch_stage/previous" "$_repo"; then
+      printf 'Previous checkout retained at %s/previous\n' "$_fetch_stage" >&2
+      _fetch_stage=""
+    fi
+    _fetch_failed 1 "could not publish the new clone"
+  fi
+fi
+mv -f "$_fetch_stage/AGENTS.md" .agent-config/AGENTS.md || _fetch_failed $? "could not publish AGENTS.md"
+printf '%s' "$UPSTREAM" > .agent-config/upstream || _fetch_failed $? "could not record upstream"
+_release_fetch
+_ledger_target .agent-config/upstream
 _ledger_target .agent-config/AGENTS.md
 _ledger_target .agent-config/repo
 _ledger_step fetch repo ok
+mkdir -p .claude/commands
 
 # Compose root AGENTS.md. Default-on: every aa consumer gets the agent-style
 # writing rule pack unless they explicitly opt out via `rule_packs: []` in

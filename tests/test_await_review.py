@@ -12,7 +12,7 @@ Two properties carry the design and get the most attention below.
 **Silence is not death.** A quiet tail proves nothing; `stall-watch` treats ten
 minutes of it as a soft signal for the same reason. If idleness were terminal
 here, the script would rebuild the false failure it exists to remove. `DEAD`
-needs a stream death whose identity-checked reap completed. A published review
+requires a completed stream reap or a confirmed Claude dispatch failure. A review
 carrying the wrong round marker is reported and left to the round's timeout,
 because a reviewer can publish twice.
 
@@ -222,6 +222,46 @@ class TestSilenceIsNotDeath(AwaitReviewCase):
         """No tail yet: the idle clock falls back to the dispatch timestamp."""
         rc, out = self.run_await(idle=300)
         self.assertEqual(rc, 3, out)
+
+
+class TestClaudeHandoff(AwaitReviewCase):
+    transport = "CLAUDE-TRANSPORT-FAILURE stderr matched a terminal auth/transport pattern"
+
+    def setUp(self):
+        super().setUp()
+        self.review = self.state_dir.parent / "Review-Claude-Code.md"
+        self.write_tail()
+
+    def test_legacy_transport_failure_ends_wait(self):
+        self.mark("transport-failure", body=self.transport)
+        rc, out = self.run_await()
+        self.assertEqual(rc, 4, out)
+        self.assertIn("reason=transport-failure", out)
+
+    def test_confirmed_exit_rejects_old_review(self):
+        self.mark("claude-failure", body="17")
+        self.write_review(marker="<!-- Round 99 -->")
+        rc, out = self.run_await()
+        self.assertEqual(rc, 4, out)
+        self.assertIn("reason=claude-exit-17", out)
+
+    def test_ignore_stale_or_incomplete_evidence(self):
+        self.mark("transport-failure", age=300, body=self.transport)
+        self.mark("claude-failure", age=300, body="17")
+        self.assertEqual(self.run_await()[0], 3)
+        self.mark("transport-failure", body="CLAUDE-")
+        for bad in ("", "0", "abc"):
+            self.mark("claude-failure", body=bad)
+            self.assertEqual(self.run_await()[0], 3)
+
+    def test_failed_claude_cannot_publish_even_a_marked_review(self):
+        self.write_review(age=1)
+        for name, body in (("claude-failure", "70"), ("transport-failure", self.transport)):
+            with self.subTest(marker=name):
+                self.mark(name, body=body)
+                self.assertEqual(self.run_await()[0], 4)
+                self.assertEqual(self.run_await(quiet_for=0)[0], 4)
+                (self.state_dir / name).unlink()
 
 
 class TestDead(AwaitReviewCase):

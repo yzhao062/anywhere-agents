@@ -879,6 +879,11 @@ def main(argv: list[str] | None = None) -> int:
         (state_dir / "env-withheld").write_text(
             "\n".join(dropped_env) + "\n", encoding="utf-8"
         )
+
+    def finish(code: int) -> int:
+        atomic_publish(state_dir / "dispatch-exit", f"{code}\n", nonce)
+        return code
+
     print(f"STATE-DIR {state_dir}", flush=True)
 
     tail_path = state_dir / "tail"
@@ -890,7 +895,7 @@ def main(argv: list[str] | None = None) -> int:
         publish_fallback(
             result_path, args.unit_id, login_error, tail_path, stderr_path, nonce
         )
-        return fail(login_error, 70)
+        return finish(fail(login_error, 70))
 
     relay = build_prompt(original, args.unit_id)
     relay_path = state_dir / "prompt-relay"
@@ -939,7 +944,7 @@ def main(argv: list[str] | None = None) -> int:
         publish_fallback(
             result_path, args.unit_id, reason, tail_path, stderr_path, nonce
         )
-        return fail(reason, 70)
+        return finish(fail(reason, 70))
 
     (state_dir / "worker-pid-unverified").write_text(
         f"{process.pid}\n", encoding="utf-8"
@@ -1077,7 +1082,7 @@ def main(argv: list[str] | None = None) -> int:
 
     echo_tail(tail_path)
     echo_tail(stderr_path)
-    return exit_code
+    return finish(exit_code)
 
 
 if __name__ == "__main__":

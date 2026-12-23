@@ -384,7 +384,7 @@ function Write-Ledger([string]$LastPhase, [bool]$Completed) {
     $ledgerDir = Join-Path (Get-Location).Path '.agent-config'
     New-Item -ItemType Directory -Force -Path $ledgerDir -ErrorAction Stop | Out-Null
     $path = Join-Path $ledgerDir 'last-run.json'
-    $tempPath = Join-Path $ledgerDir 'last-run.json.tmp'
+    $tempPath = Join-Path $ledgerDir "last-run.json.$PID.tmp"
     $document = [ordered]@{
       schema = 1
       emitted_by = 'bootstrap.ps1'
@@ -611,8 +611,8 @@ if ($env:AGENT_CONFIG_PREFLIGHT_TEST) { exit 0 }
 
 # Legacy AC -> AA migration for direct PowerShell-bootstrap runs. If the
 # persisted upstream or cached repo origin still points at agent-config
-# and the caller did not pass an explicit upstream, delete the old cache
-# so the normal clone path below re-clones anywhere-agents.
+# and the caller did not pass an explicit upstream, clone anywhere-agents
+# afresh. The old cache is replaced only after that clone succeeds.
 $explicitUpstream = $PSBoundParameters.ContainsKey('Upstream') -or $env:AGENT_CONFIG_UPSTREAM
 $legacyAC = $false
 if (-not $explicitUpstream) {
@@ -622,15 +622,13 @@ if (-not $explicitUpstream) {
   }
   if (-not $legacyAC -and (Test-Path .agent-config/repo/.git/config)) {
     try {
-      $originUrl = git -C .agent-config/repo remote get-url origin 2>$null
+      $originUrl = git -C .agent-config/repo '--git-dir=.git' remote get-url origin 2>$null
       if ($originUrl -match '(^|[:/])yzhao062/agent-config(\.git)?/?$') { $legacyAC = $true }
     } catch {}
   }
 }
 if ($legacyAC) {
   [Console]::Error.WriteLine('[anywhere-agents] Migrating from agent-config bootstrap to anywhere-agents...')
-  Remove-Item -LiteralPath .agent-config/repo -Recurse -Force -ErrorAction SilentlyContinue
-  Remove-Item -LiteralPath .agent-config/upstream, .agent-config/bootstrap.sh, .agent-config/bootstrap.ps1 -Force -ErrorAction SilentlyContinue
 }
 
 # Resolve Python once before the network-backed fetch and this run's user-level
@@ -642,15 +640,19 @@ $pyCmd = Find-RealPython
 # upstream via `.\.agent-config\bootstrap.ps1 <user>/<repo>` or the
 # $env:AGENT_CONFIG_UPSTREAM environment variable.
 if (-not $Upstream) { $Upstream = $env:AGENT_CONFIG_UPSTREAM }
-if (-not $Upstream -and (Test-Path .agent-config/upstream)) {
+if (-not $Upstream -and -not $legacyAC -and (Test-Path .agent-config/upstream)) {
   $Upstream = (Get-Content .agent-config/upstream -Raw).Trim()
 }
 if (-not $Upstream) { $Upstream = 'yzhao062/anywhere-agents' }
 New-Item -ItemType Directory -Force -Path .agent-config | Out-Null
-Set-Content -Path .agent-config/upstream -Value $Upstream -NoNewline
+# A persisted upstream is part of the last usable configuration, so a new value
+# replaces it only after a fetch from it succeeds. With nothing persisted yet,
+# record the request now so that the next run retries the same upstream.
+if (-not (Test-Path .agent-config/upstream)) {
+  Set-Content -Path .agent-config/upstream -Value $Upstream -NoNewline
+}
 try {
   $script:LedgerUpstream = $Upstream
-  Add-LedgerTarget '.agent-config/upstream'
   Add-LedgerStep 'preflight' 'repo' 'ok'
 } catch {}
 
@@ -1353,25 +1355,138 @@ function Invoke-GrokAutoUpdate {
     Remove-Item -LiteralPath $lockDir -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
-New-Item -ItemType Directory -Force -Path .agent-config, .claude, .claude/commands | Out-Null
-Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/$Upstream/main/AGENTS.md" -OutFile .agent-config/AGENTS.md
+# Every fetch operation below is checked. A failure ends the run before anything
+# is composed or deployed, which leaves the previous configuration in use.
+# .NET calls resolve relative paths against the process directory rather than
+# the PowerShell location, so these paths are absolute.
+$repoDir = Join-Path (Get-Location).Path '.agent-config/repo'
+$cachedAgents = Join-Path (Get-Location).Path '.agent-config/AGENTS.md'
+# Short names, to stay clear of the Windows path length limit during a clone.
+$fetchStage = Join-Path (Get-Location).Path ('.agent-config/.fetch.' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 
-# Sparse clone moved up (before composing the root AGENTS.md): the rule-pack
-# manifest and composer helper live inside .agent-config/repo/ and must be
-# present before we branch on compose vs verbatim fallback.
-$RepoUrl = "https://github.com/$Upstream.git"
-if (Test-Path .agent-config/repo/.git) {
-  git -C .agent-config/repo remote set-url origin $RepoUrl
-  git -C .agent-config/repo pull --ff-only
-} else {
-  git clone --depth 1 --filter=blob:none --sparse $RepoUrl .agent-config/repo
+$fetchLock = Join-Path (Get-Location).Path '.agent-config/fetch.lock'
+$script:fetchHandle = $null
+function Remove-FetchState {
+  if ($script:fetchHandle) {
+    $script:fetchHandle.Dispose()
+    $script:fetchHandle = $null
+  }
+  if ($fetchStage -and (Test-Path -LiteralPath $fetchStage)) {
+    Remove-Item -LiteralPath $fetchStage -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }
-git -C .agent-config/repo sparse-checkout set skills .claude scripts user bootstrap
+
+function Stop-Fetch([int]$Rc, [string]$Reason) {
+  [Console]::Error.WriteLine("[anywhere-agents] fetch failed: $Reason (rc=$Rc). Stopped before composing rules or deploying skills.")
+  Remove-FetchState
+  try { Add-LedgerStep 'fetch' 'repo' 'failed' $Rc $Reason } catch {}
+  Exit-Bootstrap 1
+}
+
+# Run one fetch operation and end the run unless it succeeded. A native command
+# reports through $LASTEXITCODE and a cmdlet or .NET call by throwing.
+function Invoke-Fetch([string]$What, [scriptblock]$Command) {
+  $rc = 0
+  try {
+    $global:LASTEXITCODE = $null
+    & $Command
+    if ($null -ne $LASTEXITCODE) { $rc = [int]$LASTEXITCODE }
+  } catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    $rc = 1
+  }
+  if ($rc -ne 0) { Stop-Fetch $rc $What }
+}
+
+Invoke-Fetch 'could not create a staging directory' {
+  New-Item -ItemType Directory -Path $fetchStage -ErrorAction Stop | Out-Null
+}
+
+# Create the same exclusive file as Bash. Close only our own handle.
+for ($waited = 0; $waited -le 60; $waited++) {
+  try {
+    $script:fetchHandle = [System.IO.FileStream]::new($fetchLock,
+      [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write,
+      [System.IO.FileShare]::None, 4096, [System.IO.FileOptions]::DeleteOnClose)
+    break
+  } catch {
+    if ($waited -eq 60) { Stop-Fetch 1 'fetch.lock busy; remove it only after confirming no fetch is running' }
+    Start-Sleep -Seconds 1
+  }
+}
+
+$RepoUrl = "https://github.com/$Upstream.git"
+$warmCache = (Test-Path .agent-config/repo/.git) -and -not $legacyAC
+if ($warmCache) {
+  $checkout = $repoDir
+} else {
+  # Clone beside the cache, so a failed or interrupted clone is never mistaken
+  # for a usable one.
+  $checkout = Join-Path $fetchStage 'repo'
+  Invoke-Fetch 'git clone' { git clone --depth 1 --filter=blob:none --sparse $RepoUrl $checkout }
+}
+# Pin git to the checkout's own .git. With a plain -C, a damaged cache makes git
+# search upward and run set-url, pull and sparse-checkout on the consumer repo.
+$gitCache = @('-C', $checkout, '--git-dir=.git', '--work-tree=.')
+if ($warmCache) {
+  Invoke-Fetch 'git remote set-url' { git @gitCache remote set-url origin $RepoUrl }
+} else {
+  # Cone mode keeps root files such as AGENTS.md checked out; git before 2.37
+  # does not choose it by default.
+  Invoke-Fetch 'git sparse-checkout init' { git @gitCache sparse-checkout init --cone }
+}
+Invoke-Fetch 'git sparse-checkout set (if this repeats, move .agent-config/repo aside and re-run)' { git @gitCache sparse-checkout set skills .claude scripts user bootstrap }
+if ($warmCache) {
+  Invoke-Fetch 'git pull --ff-only (if this repeats while online, move .agent-config/repo aside and re-run)' { git @gitCache pull --ff-only }
+}
+
+# Take AGENTS.md from the same checkout as the scripts and skills. The raw
+# download is for a checkout that has no root AGENTS.md.
+$stagedAgents = Join-Path $fetchStage 'AGENTS.md'
+$checkoutAgents = Join-Path $checkout 'AGENTS.md'
+if (Test-Path -LiteralPath $checkoutAgents -PathType Leaf) {
+  Invoke-Fetch 'copy AGENTS.md from the checkout' { Copy-Item -LiteralPath $checkoutAgents -Destination $stagedAgents -Force -ErrorAction Stop }
+} else {
+  Invoke-Fetch 'AGENTS.md download' { Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/$Upstream/main/AGENTS.md" -OutFile $stagedAgents -ErrorAction Stop }
+}
+if (-not (Test-Path -LiteralPath $stagedAgents -PathType Leaf) -or (Get-Item -LiteralPath $stagedAgents -Force).Length -eq 0) {
+  Stop-Fetch 1 'no usable AGENTS.md was fetched'
+}
+
+# Publish the rules after checking the checkout. A warm pull updates the cache in place.
+if (-not $warmCache) {
+  $previousRepo = Join-Path $fetchStage 'previous'
+  if ($legacyAC -and (Test-Path -LiteralPath $repoDir)) {
+    Invoke-Fetch 'could not set the old cache aside' { [System.IO.Directory]::Move($repoDir, $previousRepo) }
+  }
+  try {
+    # Delete($path) is non-recursive: it removes an empty directory only.
+    if ((Test-Path -LiteralPath $repoDir -PathType Container) -and
+        -not (Get-ChildItem -LiteralPath $repoDir -Force)) {
+      [System.IO.Directory]::Delete($repoDir)
+    }
+    [System.IO.Directory]::Move($checkout, $repoDir)
+  } catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    if (Test-Path -LiteralPath $previousRepo) {
+      try { [System.IO.Directory]::Move($previousRepo, $repoDir) } catch {
+        [Console]::Error.WriteLine("Previous checkout retained at $previousRepo")
+        $fetchStage = $null
+      }
+    }
+    Stop-Fetch 1 'could not publish the new clone to .agent-config/repo; if that directory is not a git checkout, move it aside and re-run'
+  }
+}
+Invoke-Fetch 'could not publish AGENTS.md' { Copy-HelperAtomic $stagedAgents $cachedAgents | Out-Null }
+Invoke-Fetch 'could not record upstream' { Set-Content -Path .agent-config/upstream -Value $Upstream -NoNewline -ErrorAction Stop }
+Remove-FetchState
 try {
+  Add-LedgerTarget '.agent-config/upstream'
   Add-LedgerTarget '.agent-config/AGENTS.md'
   Add-LedgerTarget '.agent-config/repo'
   Add-LedgerStep 'fetch' 'repo' 'ok'
 } catch {}
+New-Item -ItemType Directory -Force -Path .claude, .claude/commands | Out-Null
 
 # Compose root AGENTS.md. Default-on: every aa consumer gets the agent-style
 # writing rule pack unless they explicitly opt out via `rule_packs: []` in

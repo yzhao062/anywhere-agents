@@ -1001,6 +1001,9 @@ class _DispatchContractMixin:
                 f"STDERR:\n{result.stderr}",
             )
 
+            state = _parse_state_dir(result.stdout)
+            self.assertEqual((state / "claude-failure").read_text().strip(), "17")
+
     def test_unique_state_dirs_across_consecutive_runs(self) -> None:
         with _temp_dir() as td:
             tmpdir = Path(td)

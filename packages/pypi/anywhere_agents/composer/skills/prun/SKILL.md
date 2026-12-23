@@ -164,7 +164,7 @@ environment do not sandbox the worker. It can still read any file the user can.
    unit's conversation for a follow-up turn.
 5. **Monitor**: run `bash scripts/monitor.sh <state-dir> ...` (`monitor.ps1` on Windows). Pass literal paths from dispatch. In Codex, wait on the resumable shell handle. Claude Code uses `run_in_background=true`. The monitor returns on the first event:
    all done, any unit **stalled** (tail no-growth for `PRUN_STALL_THRESHOLD`, default 10 min), or any
-   unit **failed** (`FALLBACK` result or dead dispatch), printing a per-unit digest. On a stall,
+   unit **failed or unverified** (see monitor usage), printing a per-unit digest. On a stall,
    surface it to the user with a likely cause (capacity or concurrency pressure; suggest lowering the
    worker count or re-dispatching) rather than waiting silently; act, then re-launch the monitor on
    the still-running units until all are done. `monitor` only observes; each dispatcher reaps its
@@ -202,11 +202,14 @@ Verification: <what was run/checked/searched, or "none">
 ## Ledger
 
 Keep a simple run ledger (a file in a scratch area) recording each unit: id, executor, mode, prompt
-file, clone-dir, result file, status (dispatched / done / failed), start/end, and the unit's
-state-dir. Take the executor column from `<state-dir>/model` (the model sent to the worker, after
+file, clone-dir, result file, status (dispatched / done / failed / unverified), start/end, and the
+unique state directory for that attempt. Take the executor column from `<state-dir>/model` (the model sent to the worker, after
 any Agy quota fallback) and the `status=` word from `<state-dir>/model-actual`; report a `mismatch` or
-`unknown` unit as unconfirmed. Use the ledger to report progress and to relaunch
-only units whose result is missing or fails validation.
+`unknown` unit as unconfirmed. After a handoff, match the ledger to that directory's `result-file`
+and atomic `dispatch-exit` (the dispatcher's final code including backend checks). A missing exit
+record requires independent exit evidence from the original handle. Keep partial files. Resume
+only authorized work and retry only unfinished units after ruling out a live attempt. Give each
+retry a fresh result path and its own ledger entry.
 
 **Where a unit's own files go**: the per-unit prompt, the result file, the shared-context file every worker reads, and the run ledger belong under an `agent-io` directory inside the scratch area. The name tells the writing-style hook to skip them, because none of that text is the coordinator's prose to rewrite. Anything the fan-out produces for a human reader stays outside `agent-io`.
 
@@ -258,10 +261,7 @@ overwriting, or promoting a unit is safe, or that the unit is finished.
   counts as success, so an older Agy keeps working.
 - A failed run whose worker had already written its own result keeps that file as the record of
   how far the unit got, puts the partial response beside it as `<result>.response.<ext>`, and exits
-  non-zero with the backend error on stderr; the unit still fails (Flow step 6). `monitor` and
-  `gather` call a stable worker-written result `done` without reading the backend status, so before
-  accepting such a unit, wait for the dispatcher to finish, then check both its exit code and the
-  `result` event's `status` and `error` in `<state-dir>/tail`.
+  non-zero with the backend error on stderr. Check the exit and the `result` event in `<state-dir>/tail` (Flow step 6).
 - `ANTIGRAVITY_DISPATCH_TIMEOUT_SECONDS` defaults to 2700 and is passed to Agy's bounded
   `--print-timeout`.
 - The dispatcher omits Agy's `--sandbox` flag unless `PRUN_AGY_SANDBOX` asks for it (accepted
@@ -274,10 +274,12 @@ bash scripts/monitor.sh <state-dir-1> <state-dir-2> ...
 ```
 
 - Takes the `STATE-DIR` paths from each dispatch (not result files); reads each unit's `tail` (growth),
-  `result-file` (done/fail), and `dispatch-pid` (liveness).
+  `result-file` (publication), `dispatch-exit` (outcome), and `dispatch-pid` (liveness probe).
 - Prints `MONITOR-START units=N stall-threshold=Ts timeout=Ss`, then on the first actionable event
   `MONITOR-EVENT <all-done|stall|fail|timeout>` and one `UNIT <name> <status>` line per unit (`done` /
-  `failed(fallback)` / `failed(dispatch-dead)` / `stalled(Ns)` / `growing`).
+  `failed(fallback)` / `failed(dispatch-exit)` / `failed(missing-result)` / `failed(dispatch-dead)` /
+  `unverified(no-exit)` / `stalled(Ns)` / `finishing` / `growing`). Only a recorded zero exit and
+  a stable nonempty result without a fallback header qualify as `done`.
 - Exit: `0` all done, `3` attention needed (a stall or fail), `2` hard timeout.
 - Env: `PRUN_STALL_THRESHOLD` (default 600, ten minutes; raise it for long code-writing units),
   `PRUN_MONITOR_POLL` (default 15), `PRUN_MONITOR_TIMEOUT` (default 3600), `PRUN_MONITOR_STABLE_WINDOW`

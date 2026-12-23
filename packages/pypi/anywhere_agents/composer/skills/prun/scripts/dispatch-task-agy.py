@@ -1315,6 +1315,11 @@ def main(argv: list[str] | None = None) -> int:
     (state_dir / "python-interpreter").write_text(
         f"{Path(sys.executable).resolve()}\n", encoding="utf-8"
     )
+
+    def finish(code: int) -> int:
+        atomic_publish(state_dir / "dispatch-exit", f"{code}\n", nonce)
+        return code
+
     print(f"STATE-DIR {state_dir}", flush=True)
 
     tail_path = state_dir / "tail"
@@ -1327,7 +1332,7 @@ def main(argv: list[str] | None = None) -> int:
         publish_fallback(
             result_path, args.unit_id, quota_block, tail_path, stderr_path, nonce
         )
-        return fail(quota_block, QUOTA_EXHAUSTED_EXIT)
+        return finish(fail(quota_block, QUOTA_EXHAUSTED_EXIT))
     if quota_note:
         print(f"dispatch-task-agy: {quota_note}", file=sys.stderr, flush=True)
         (state_dir / "quota-note").write_text(quota_note + "\n", encoding="utf-8")
@@ -1353,7 +1358,7 @@ def main(argv: list[str] | None = None) -> int:
         publish_fallback(
             result_path, args.unit_id, preflight_error, tail_path, stderr_path, nonce
         )
-        return fail(preflight_error, preflight_code)
+        return finish(fail(preflight_error, preflight_code))
     (state_dir / "model").write_text(model + "\n", encoding="utf-8")
     if model != routed_model:
         # A quota note names the family template it routed to; this line
@@ -1377,7 +1382,7 @@ def main(argv: list[str] | None = None) -> int:
             publish_fallback(
                 result_path, args.unit_id, fallback_block, tail_path, stderr_path, nonce
             )
-            return fail(fallback_block, QUOTA_EXHAUSTED_EXIT)
+            return finish(fail(fallback_block, QUOTA_EXHAUSTED_EXIT))
     # A floated slug can carry a tier other than the effort, and Agy rejects a
     # conflicting --effort, so the effort follows the slug: always when it is
     # unset, and for a valid override when a registry slug floated (a named
@@ -1450,7 +1455,7 @@ def main(argv: list[str] | None = None) -> int:
         reason = f"failed to launch Antigravity CLI: {exc}"
         stderr_path.write_text(reason + "\n", encoding="utf-8")
         publish_fallback(result_path, args.unit_id, reason, tail_path, stderr_path, nonce)
-        return fail(reason, 70)
+        return finish(fail(reason, 70))
 
     (state_dir / "worker-pid-unverified").write_text(
         f"{process.pid}\n", encoding="utf-8"
@@ -1603,7 +1608,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"dispatch-task-agy: {reason}", file=sys.stderr)
     echo_tail(tail_path)
     echo_tail(stderr_path)
-    return exit_code
+    return finish(exit_code)
 
 
 if __name__ == "__main__":

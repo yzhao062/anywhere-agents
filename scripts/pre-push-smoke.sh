@@ -36,8 +36,9 @@ pass()  { green "PASS: $*"; }
 fail()  { red   "FAIL: $*"; exit 1; }
 skip()  { yellow "SKIP: $*"; }
 
-ROOT=$(git rev-parse --show-toplevel)
-cd "$ROOT"
+source "$(dirname "${BASH_SOURCE[0]}")/remote-smoke.sh" || exit 1
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+cd "$ROOT" || exit 1
 
 # Auto-detect shipped skills from the skills/ directory. Keeps this
 # script in sync with whatever the repo actually ships without a
@@ -73,7 +74,7 @@ echo ""
 
 # --- 1. Generator determinism --------------------------------------------
 echo "[1/3] Generator output matches committed per-agent files"
-TMPDIR=$(mktemp -d)
+TMPDIR=$(mktemp -d) || exit 1
 trap 'rm -rf "$TMPDIR"' EXIT
 
 if [ ! -f scripts/generate_agent_configs.py ]; then
@@ -92,7 +93,7 @@ else
   if [ -z "$_py" ]; then
     fail "python not on PATH; cannot run generator"
   fi
-  "$_py" scripts/generate_agent_configs.py --root "$TMPDIR" --quiet
+  "$_py" scripts/generate_agent_configs.py --root "$TMPDIR" --quiet || fail "generator failed"
 
   for f in CLAUDE.md agents/codex.md; do
     if [ ! -f "$f" ]; then
@@ -107,67 +108,6 @@ else
   done
 fi
 
-# --- 2. Claude Code -------------------------------------------------------
-echo ""
-echo "[2/3] Claude Code single-turn: config probe, then skill roster"
-if command -v claude >/dev/null 2>&1; then
-  if [ "$CONFIG_PROBE" = 1 ]; then
-    # --tools "" leaves the model nothing but its loaded instructions. It
-    # is variadic, so it comes after the prompt or it swallows it.
-    resp=$(claude -p "$CONFIG_PROMPT" --tools "" </dev/null 2>&1 || true)
-    printf 'config probe response:\n%s\n' "$resp"
-    if ! grep -q "$CONFIG_EXPECT" <<<"$resp"; then
-      fail "Claude did not answer $CONFIG_EXPECT from CLAUDE.md (is the file loaded?)"
-    fi
-    pass "Claude answered the config probe from CLAUDE.md"
-  else
-    skip "AGENTS.md does not state the vet alias; config probe skipped"
-  fi
-  resp=$(claude -p "$ROSTER_PROMPT" </dev/null 2>&1 || true)
-  printf 'roster response:\n%s\n' "$resp"
-  missing=()
-  for s in "${EXPECTED_SKILLS[@]}"; do
-    if ! grep -q "$s" <<<"$resp"; then
-      missing+=("$s")
-    fi
-  done
-  if [ "${#missing[@]}" -gt 0 ]; then
-    fail "Claude response missing skills: ${missing[*]}"
-  fi
-  pass "Claude mentioned all ${#EXPECTED_SKILLS[@]} shipped skills"
-else
-  skip "claude CLI not on PATH; skipping Claude agent test"
-fi
-
-# --- 3. Codex -------------------------------------------------------------
-echo ""
-echo "[3/3] Codex single-turn: config probe, then skill roster"
-if command -v codex >/dev/null 2>&1; then
-  if [ "$CONFIG_PROBE" = 1 ]; then
-    resp=$(codex exec "$CONFIG_PROMPT" </dev/null 2>&1 || true)
-    printf 'config probe response:\n%s\n' "$resp"
-    if ! grep -q "$CONFIG_EXPECT" <<<"$resp"; then
-      fail "Codex did not answer $CONFIG_EXPECT from AGENTS.md (is the file loaded?)"
-    fi
-    pass "Codex answered the config probe from AGENTS.md"
-  else
-    skip "AGENTS.md does not state the vet alias; config probe skipped"
-  fi
-  resp=$(codex exec "$ROSTER_PROMPT" </dev/null 2>&1 || true)
-  printf 'roster response:\n%s\n' "$resp"
-  missing=()
-  for s in "${EXPECTED_SKILLS[@]}"; do
-    if ! grep -q "$s" <<<"$resp"; then
-      missing+=("$s")
-    fi
-  done
-  if [ "${#missing[@]}" -gt 0 ]; then
-    fail "Codex response missing skills: ${missing[*]}"
-  fi
-  pass "Codex mentioned all ${#EXPECTED_SKILLS[@]} shipped skills"
-else
-  skip "codex CLI not on PATH; skipping Codex agent test"
-fi
-
-echo ""
-green "== pre-push-smoke: ALL PASSED =="
+# Run the same claude -p and codex exec checks used by the remote installer test.
+run_agent_probes || exit 1
+green "== pre-push-smoke: all executed checks passed =="

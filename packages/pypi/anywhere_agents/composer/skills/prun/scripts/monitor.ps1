@@ -68,75 +68,46 @@ while ($true) {
     for ($i = 0; $i -lt $n; $i++) {
         $sd  = $stateDirs[$i]
         $now = Get-Now
-        $rf  = ''
-        $rfMarker = Join-Path $sd 'result-file'
-        if (Test-Path -LiteralPath $rfMarker -PathType Leaf) {
-            $rf = (Get-Content -LiteralPath $rfMarker -TotalCount 1 -ErrorAction SilentlyContinue)
+        $dpid = Get-Content -LiteralPath (Join-Path $sd 'dispatch-pid') -TotalCount 1 -ErrorAction SilentlyContinue
+        if ($dpid -notmatch '^\d+$') { $dpid = '' }
+        $dead = $dpid -and (-not (Get-Process -Id ([int]$dpid) -ErrorAction SilentlyContinue))
+        $rf = Get-Content -LiteralPath (Join-Path $sd 'result-file') -Encoding UTF8 -TotalCount 1 -ErrorAction SilentlyContinue
+        $exitPath = Join-Path $sd 'dispatch-exit'
+        $exited = Test-Path -LiteralPath $exitPath -PathType Leaf
+        $present = $rf -and (Test-Path -LiteralPath $rf -PathType Leaf) -and ((Get-Item -LiteralPath $rf).Length -gt 0)
+        $firstLine = if ($present -and ($exited -or $dead -or -not $dpid)) {
+            Get-Content -LiteralPath $rf -TotalCount 1 -ErrorAction SilentlyContinue
         }
 
-        $terminal = $false
-        $resultPresent = $false
-        if ($rf -and (Test-Path -LiteralPath $rf -PathType Leaf) -and ((Get-Item -LiteralPath $rf).Length -gt 0)) {
-            $resultPresent = $true
-            $rmt = Get-FileMtime $rf
-            if (($now - $rmt) -ge $stableWindow) {
-                $terminal = $true
-                # FALLBACK only when line 1 IS a FALLBACK-producer HEADER (the retired
-                # Codex dispatcher's backstop, kept for state written before it was
-                # retired, or the Agy dispatcher's own fallback): "# <unit-id> result
-                # (FALLBACK, ...", anchored and case-sensitive, so a real result whose
-                # first line merely quotes that text, or whose body mentions it, is done.
-                $firstLine = (Get-Content -LiteralPath $rf -TotalCount 1 -ErrorAction SilentlyContinue)
-                if ($firstLine -and ($firstLine -cmatch '^# [A-Za-z0-9_-]+ result \(FALLBACK, ')) {
-                    $status[$i] = 'failed(fallback)'; $hasFail = $true
-                } else {
-                    $status[$i] = 'done'
-                }
-            }
-        }
-
-        if (-not $terminal) {
-            $allDone = $false
-            if ($resultPresent) {
-                # A non-empty result is already written; it is only stabilizing toward
-                # done/fallback. Never stall- or dead-classify a unit that produced a result.
-                $status[$i] = 'finishing'
+        if ($firstLine -cmatch '^# [A-Za-z0-9_-]+ result \(FALLBACK, ') {
+            $status[$i] = 'failed(fallback)'; $hasFail = $true
+        } elseif ($exited) {
+            if ((Get-Content -LiteralPath $exitPath -Raw -ErrorAction SilentlyContinue) -cne "0`n") {
+                $status[$i] = 'failed(dispatch-exit)'; $hasFail = $true
+            } elseif (-not $present) {
+                $status[$i] = 'failed(missing-result)'; $hasFail = $true
+            } elseif (($now - (Get-FileMtime $rf)) -lt $stableWindow) {
+                $status[$i] = 'finishing'; $allDone = $false
             } else {
-                # Probe dispatcher liveness on every poll before checking tail growth:
-                # a dead dispatcher with no result will never be collected, even while
-                # an orphaned worker keeps the tail moving.
-                $dpid = ''
-                $pidFile = Join-Path $sd 'dispatch-pid'
-                if (Test-Path -LiteralPath $pidFile -PathType Leaf) {
-                    $dpid = (Get-Content -LiteralPath $pidFile -TotalCount 1 -ErrorAction SilentlyContinue)
-                }
-                if (-not ($dpid -and ($dpid -match '^\d+$'))) {
-                    $dpid = ''
-                }
-                if ($dpid -and (-not (Get-Process -Id ([int]$dpid) -ErrorAction SilentlyContinue))) {
-                    # Re-check the result file in case the dispatcher published it and
-                    # exited between the first check and the probe.
-                    if ($rf -and (Test-Path -LiteralPath $rf -PathType Leaf) -and ((Get-Item -LiteralPath $rf).Length -gt 0)) {
-                        $status[$i] = 'finishing'
-                    } else {
-                        $status[$i] = 'failed(dispatch-dead)'; $hasFail = $true
-                    }
-                } else {
-                    $tailF = Join-Path $sd 'tail'
-                    $csize = Get-FileSize $tailF
-                    $cmt   = Get-FileMtime $tailF
-                    if (($csize -gt $lastSize[$i]) -or ($cmt -gt $lastMtime[$i])) {
-                        $lastSize[$i] = $csize; $lastMtime[$i] = $cmt; $lastGrowth[$i] = $now
-                        $status[$i] = 'growing'
-                    } else {
-                        $elapsed = $now - $lastGrowth[$i]
-                        if ($elapsed -ge $threshold) {
-                            $status[$i] = "stalled($($elapsed)s)"; $hasStall = $true
-                        } else {
-                            $status[$i] = 'growing'
-                        }
-                    }
-                }
+                $status[$i] = 'done'
+            }
+        } elseif ($present -and ($dead -or -not $dpid)) {
+            $status[$i] = 'unverified(no-exit)'; $hasFail = $true
+        } elseif ($dead) {
+            $status[$i] = 'failed(dispatch-dead)'; $hasFail = $true
+        } else {
+            $allDone = $false
+            $tailF = Join-Path $sd 'tail'
+            $csize = Get-FileSize $tailF
+            $cmt = Get-FileMtime $tailF
+            if (($csize -gt $lastSize[$i]) -or ($cmt -gt $lastMtime[$i])) {
+                $lastSize[$i] = $csize; $lastMtime[$i] = $cmt; $lastGrowth[$i] = $now
+            }
+            $elapsed = $now - $lastGrowth[$i]
+            if ($elapsed -ge $threshold) {
+                $status[$i] = "stalled($($elapsed)s)"; $hasStall = $true
+            } else {
+                $status[$i] = 'growing'
             }
         }
     }

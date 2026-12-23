@@ -930,7 +930,36 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
             check=False,
             timeout=30,
         )
+        if result.stdout.startswith("STATE-DIR "):
+            self.assertEqual((self._state_dir(result) / "dispatch-exit").read_bytes(),
+                             f"{result.returncode}\n".encode())
         return result, target
+
+    def test_concurrent_attempts_keep_distinct_exits_for_the_same_unit(self) -> None:
+        quota = self._quota(1, 1)
+        attempts = []
+        for code in (70, 0):
+            target = self.root / f"attempt-{code}.md"
+            env = dict(os.environ, TMPDIR=str(self.root), TMP=str(self.root), TEMP=str(self.root),
+                       ANTIGRAVITY_BIN=str(self.mock), ANTIGRAVITY_PREFLIGHT="off",
+                       AGY_QUOTA_CACHE=quota, AGENT_MODELS_FILE=str(REGISTRY),
+                       MOCK_AGY_LOG=str(self.root / f"log-{code}"), MOCK_AGY_EXIT=str(code),
+                       MOCK_AGY_WRITE_RESULT=str(target), MOCK_AGY_WORKER_TEXT=WORKER_RESULT_TEXT)
+            proc = subprocess.Popen(
+                [PYTHON, DISPATCH, "--unit-id", "shared", "--mode", "plan",
+                 "--prompt-file", self.prompt, "--result-file", target],
+                cwd=self.root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            )
+            attempts.append((code, target, proc))
+        states = set()
+        for code, target, proc in attempts:
+            output, errors = proc.communicate(timeout=30)
+            self.assertEqual(proc.returncode, code, errors)
+            state = Path(output.split("STATE-DIR ", 1)[1].strip())
+            states.add(state)
+            self.assertEqual((state / "dispatch-exit").read_bytes(), f"{code}\n".encode())
+            self.assertTrue(target.samefile((state / "result-file").read_text().strip()))
+        self.assertEqual(len(states), 2)
 
     def test_plan_dispatch_streams_and_atomically_publishes(self) -> None:
         result, target = self._run()
@@ -1424,8 +1453,7 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
     def test_error_status_keeps_worker_result_and_exits_nonzero(self) -> None:
         # The stream-interrupted case: the worker had written its result before
         # the run was cut short, so that file must survive while the dispatcher
-        # still exits non-zero. The monitors read only the first line, so they
-        # report the unit done; the exit code is what records the stop.
+        # still exits non-zero and records that stop for the monitor.
         target = self.root / "unit-result.md"
         result, target = self._run(
             result_path=target,

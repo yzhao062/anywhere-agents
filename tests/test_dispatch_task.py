@@ -276,6 +276,8 @@ class _DispatchTaskContractMixin:
         args_path = log_dir / "args"
         args = json.loads(args_path.read_text(encoding="utf-8")) if args_path.exists() else None
         state = _parse_state_dir(result.stdout) if result.stdout.startswith("STATE-DIR") else None
+        if state is not None:
+            self.assertEqual((state / "dispatch-exit").read_bytes(), f"{result.returncode}\n".encode())
         return result, args, state
 
     @staticmethod

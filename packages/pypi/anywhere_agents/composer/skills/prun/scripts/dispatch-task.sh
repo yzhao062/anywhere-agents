@@ -302,7 +302,7 @@ else
 fi
 
 STATE_DIR="${TMP_BASE}/prun-task-${REPO_HASH}-${UNIT_ID}-$$-${NONCE}"
-mkdir -p "$STATE_DIR" || {
+mkdir "$STATE_DIR" || {
     echo "dispatch-task: failed to create state-dir: $STATE_DIR" >&2
     exit 2
 }
@@ -627,4 +627,6 @@ if [ "$CODEX_EXIT" -eq 0 ] && [ "$RESULT_READY" -ne 1 ]; then
     CODEX_EXIT=70
 fi
 
+printf '%s\n' "$CODEX_EXIT" > "$STATE_DIR/dispatch-exit.tmp" &&
+    mv -- "$STATE_DIR/dispatch-exit.tmp" "$STATE_DIR/dispatch-exit" || exit 70
 exit "$CODEX_EXIT"

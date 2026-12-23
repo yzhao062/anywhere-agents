@@ -25,7 +25,8 @@ The Watch step of the round checklist of `SKILL.md` gives the `await-review.py` 
 
 - `REVIEW-READY <path>` (exit 0): the round's review is published, fresh against `pre-mtime`, carries this round's marker, and has gone quiet. Continue into the health check (Phase 2.0 of `SKILL.md`) exactly as if the dispatch had reported exit 0.
 - `ALIVE <state-dir> reason=working|tail-idle-unproven|round-marker-mismatch ...` (exit 3): the round has not provably ended. Run it again; the round deadline below is what stops the loop. `tail-idle-unproven` means the tail has been silent past the idle threshold. `round-marker-mismatch` means a review was published for this dispatch carrying another round's marker. Both are reasons to look, never verdicts.
-- `DEAD <state-dir> reason=stream-death` (exit 4): `stall-watch` recorded the terminal stream disconnect and its identity-checked reap completed, so the worker tree is gone. Only this verdict counts as an Auto-terminal runtime failure and may set sticky downgrade.
+- `DEAD <state-dir> reason=stream-death` (exit 4): `stall-watch` recorded the terminal stream disconnect and its identity-checked reap completed, so the worker tree is gone.
+- `DEAD` with `reason=transport-failure` or `reason=claude-exit-<code>` (exit 4): the Claude dispatcher recorded a terminal failure in this attempt. This record wins over a review file, because the Claude dispatcher publishes only on success. Both kinds of `DEAD` follow section 1c.
 - `TIMEOUT <state-dir> round-deadline=<epoch>` (exit 2): the round outlived the deadline below, and nothing observed says the reviewer died. Stop calling `await-review`, print `Auto-watch timed out after 60 min; reply 'done' when the reviewer finishes.`, and fall through to the wait-for-user path.
 - `REAP-UNKNOWN <state-dir> tail-idle=<s>` (exit 2): the state the watcher reports under the same name, reached from the resolver. Treat it the same way, as a checkpoint for a person.
 

@@ -1,41 +1,10 @@
 #!/usr/bin/env bash
-# gather.sh -- prun result collector (Bash variant).
-# Generalized from implement-review/scripts/auto-watch.sh.
-#
-# Polls a fixed list of result files every 5s and emits `DONE <abs-path>` or
-# `FALLBACK <abs-path>` (when line 1 matches `^# [A-Za-z0-9_-]+ result \(FALLBACK, `)
-# for each as it lands: it exists, is non-empty, and has been quiet for the
-# stable window (so a file still being written does not fire early). Exits 0
-# when every file landed without a FALLBACK, 3 when every file landed and at
-# least one was a FALLBACK, or 2 on timeout / usage error.
-#
-# Unlike auto-watch, gather does NOT require an mtime advance past a startup
-# snapshot. prun gives each unit a FRESH result path per run (the caller removes
-# any stale file before dispatch), so a unit that finished BEFORE gather started
-# must fire immediately rather than wait for a further write. Firing on
-# exists + non-empty + stable handles both the fast-unit and slow-unit cases.
-#
-# Avoids bash-4 associative arrays so it runs on macOS bash 3.2; tracks done by
-# index so duplicate paths in the list are handled.
-#
-# Usage:
-#   bash gather.sh <result-file> [<result-file> ...]
-#
-# Env:
-#   AGENT_CONFIG_GATHER_TIMEOUT  override timeout in seconds (default 3600)
-#   PRUN_GATHER_POLL             poll interval seconds (default 5)
-#   PRUN_GATHER_STABLE_WINDOW    quiet window seconds before firing (default 10)
-#
-# Stdout (schema):
-#   GATHER-START count=<N> timeout=<seconds>s
-#   DONE <abs-path>          (one line per non-FALLBACK file, as it lands)
-#   FALLBACK <abs-path>      (one line per FALLBACK file, as it lands)
-#   TIMEOUT remaining=<k>    (if the timeout hits before all land)
-#
-# Exit:
-#   0  every file landed and none was a FALLBACK
-#   3  every file landed and at least one was a FALLBACK
-#   2  timeout or usage error
+# gather.sh -- wait for all supplied state directories or bare result files.
+# A stable, non-empty result with dispatcher exit 0 emits DONE. A bare file
+# emits LANDED (file delivery only). Failure, FALLBACK or unverified state
+# exits 3. Timeout and usage errors exit 2. See references/state-recovery.md.
+# AGENT_CONFIG_GATHER_TIMEOUT, PRUN_GATHER_POLL and PRUN_GATHER_STABLE_WINDOW
+# are seconds. Each argument is tracked by index, including duplicates.
 
 set -eu
 
@@ -90,7 +59,7 @@ fi
 
 unset PRUN_GATHER_REEXEC
 
-[ $# -ge 1 ] || { echo "usage: bash gather.sh <result-file> [<result-file> ...]" >&2; exit 2; }
+[ $# -ge 1 ] || { echo "usage: bash gather.sh <state-dir|result-file> ..." >&2; exit 2; }
 
 TIMEOUT="${AGENT_CONFIG_GATHER_TIMEOUT:-3600}"
 POLL="${PRUN_GATHER_POLL:-5}"
@@ -118,7 +87,7 @@ printf 'GATHER-START count=%s timeout=%ss\n' "$N" "$TIMEOUT"
 
 start_epoch="$(date +%s)"
 remaining="$N"
-has_fallback=0
+has_failure=0
 while [ "$remaining" -gt 0 ]; do
   now="$(date +%s)"
   if [ $((now - start_epoch)) -ge "$TIMEOUT" ]; then
@@ -128,20 +97,46 @@ while [ "$remaining" -gt 0 ]; do
 
   i=0
   while [ "$i" -lt "$N" ]; do
-    # -s: exists AND non-empty. Skips empty touches and not-yet-written files.
-    if [ "${DONE[$i]}" != "1" ] && [ -s "${FILES[$i]}" ]; then
+    if [ "${DONE[$i]}" != "1" ]; then
       f="${FILES[$i]}"
-      cur="$(_mtime "$f")"
-      if [ $((now - cur)) -ge "$STABLE_WINDOW" ]; then
-        abs_dir="$(cd "$(dirname "$f")" 2>/dev/null && pwd -P)"
-        [ -n "$abs_dir" ] || abs_dir="$(dirname "$f")"
-        # FALLBACK only when line 1 matches the FALLBACK header (anchored, case-sensitive).
-        if head -n 1 "$f" 2>/dev/null | grep -Eq '^# [A-Za-z0-9_-]+ result \(FALLBACK, '; then
-          printf 'FALLBACK %s/%s\n' "$abs_dir" "$(basename "$f")"
-          has_fallback=1
-        else
-          printf 'DONE %s/%s\n' "$abs_dir" "$(basename "$f")"
+      status=LANDED
+      if [ -d "$f" ]; then
+        sd="$f"
+        f=$(head -n 1 "$sd/result-file" 2>/dev/null || true)
+        pid=$(head -n 1 "$sd/dispatch-pid" 2>/dev/null || true)
+        status=UNVERIFIED
+        if [[ "$pid" =~ ^[0-9]+$ ]] &&
+           { probe=$(export LC_ALL=C; kill -0 "$pid" 2>&1) || [[ "$probe" != *"No such process"* ]]; }; then
+          status=WAIT
         fi
+        if [ -f "$sd/dispatch-exit" ]; then
+          if printf '0\n' | cmp -s - "$sd/dispatch-exit" && [ -f "$f" ] && [ -s "$f" ]; then
+            status=DONE
+          else
+            status=FAILED
+          fi
+        fi
+        if [ -z "$f" ]; then f="$sd"; fi
+      fi
+
+      if [ "$status" != WAIT ]; then
+        if [ -f "$f" ] && [ -s "$f" ]; then
+          if { [ "$status" = DONE ] || [ "$status" = LANDED ]; } &&
+             [ $((now - $(_mtime "$f"))) -lt "$STABLE_WINDOW" ]; then
+            status=WAIT
+          elif head -n 1 "$f" 2>/dev/null | grep -Eq '^# [A-Za-z0-9_-]+ result \(FALLBACK, '; then
+            status=FALLBACK
+          fi
+        elif [ "$status" = LANDED ]; then
+          status=WAIT
+        elif [ "$status" = DONE ]; then
+          status=FAILED
+        fi
+      fi
+      if [ "$status" != WAIT ]; then
+        abs_dir="$(cd "$(dirname "$f")" 2>/dev/null && pwd -P)" || abs_dir="$(dirname "$f")"
+        printf '%s %s/%s\n' "$status" "$abs_dir" "$(basename "$f")"
+        case "$status" in FALLBACK|FAILED|UNVERIFIED) has_failure=1 ;; esac
         DONE[$i]=1
         remaining=$((remaining - 1))
       fi
@@ -152,7 +147,7 @@ while [ "$remaining" -gt 0 ]; do
   [ "$remaining" -gt 0 ] && sleep "$POLL"
 done
 
-if [ "$has_fallback" -eq 1 ]; then
+if [ "$has_failure" -eq 1 ]; then
   exit 3
 fi
 exit 0

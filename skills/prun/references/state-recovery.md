@@ -4,22 +4,23 @@ Read this when a run was interrupted, or when `gather` replaces `monitor`.
 
 ## gather usage
 
-`gather` reports `FALLBACK <abs-path>` when a landed file's first line matches
-`^# [A-Za-z0-9_-]+ result \(FALLBACK, `, and `DONE <abs-path>` otherwise. A `DONE` line still does
-not prove the dispatcher exited 0, so check dispatcher completion before accepting the result (see
-`SKILL.md` flow step 6).
+Pass the original attempt directories to wait for dispatch outcomes. Use `gather.ps1` on Windows.
 
 ```
-bash scripts/gather.sh <result-file-1> <result-file-2> ...
+bash scripts/gather.sh <state-dir-1> <state-dir-2> ...
 ```
 
-- Prints `GATHER-START count=N timeout=Ss`, then `DONE <abs-path>` or `FALLBACK <abs-path>` per file
-  as it lands. Exits 0 when every file landed with no `FALLBACK`, exits 3 when every file landed and
-  at least one was a `FALLBACK`, or exits 2 with `TIMEOUT remaining=<k>`.
-- A file is "landed" when it exists, is non-empty, and has been quiet for the stable window
-  (default 10s); no startup-snapshot race.
-- **Use a fresh result path per unit per run** (delete any stale file before dispatch). Have each unit
-  write its result in one operation.
+- `DONE <abs-path>` requires `dispatch-exit` containing zero and a stable nonempty result.
+  The dispatcher publishes this file by atomic rename after resolving the backend outcome.
+  Check the tail and `model-actual` before integration (Flow step 6).
+- `FAILED` reports a nonzero or invalid exit record or a missing result after exit. `FALLBACK`
+  reports a fallback header. `UNVERIFIED` marks missing evidence after interruption or an older
+  dispatch. Preserve these files for inspection. A PID alone proves neither success nor ownership.
+- Supplying a bare result path still waits for file delivery. It prints `LANDED` (formerly `DONE`)
+  or `FALLBACK`. A zero exit in this mode confirms delivery only.
+- The default quiet window is 10 seconds. Exit 0 means every input reached `DONE` or `LANDED`.
+  Other terminal statuses yield 3 after collection. Timeout returns 2 with `TIMEOUT remaining=<k>`.
+  Give every attempt a fresh result path, including retries.
 
 ## report-state usage
 

@@ -211,6 +211,15 @@ date +%s > "$STATE_DIR/timestamp"
 # Emit STATE-DIR on stdout (first and only machine-readable line)
 printf 'STATE-DIR %s\n' "$STATE_DIR"
 
+# Record explicit exits only. An interrupted wrapper may leave a live reviewer.
+finish_dispatch() {
+    if [ "$1" -ne 0 ]; then
+        printf '%s\n' "$1" > "$STATE_DIR/claude-failure.tmp" &&
+            mv "$STATE_DIR/claude-failure.tmp" "$STATE_DIR/claude-failure" || :
+    fi
+    exit "$1"
+}
+
 # Resolve claude binary -----------------------------------------------------
 CLAUDE_BIN="${CLAUDE_BIN:-claude}"
 if CLAUDE_RESOLVED=$(command -v "$CLAUDE_BIN" 2>/dev/null); then
@@ -221,7 +230,7 @@ else
         "Install Claude Code or set CLAUDE_BIN to a runnable executable." \
         > "$STATE_DIR/tail"
     cat "$STATE_DIR/tail" >&2
-    exit 127
+    finish_dispatch 127
 fi
 
 # Reviewer model and effort. The registry names both; no literal lives here,
@@ -291,7 +300,7 @@ if [ -z "$REVIEW_MODEL" ] || [ -z "$REVIEW_EFFORT" ]; then
         "Fix the registry or the Python setup (see the agent-models skill). Refusing to spend a review round." \
         > "$STATE_DIR/tail"
     cat "$STATE_DIR/tail" >&2
-    exit 70
+    finish_dispatch 70
 fi
 printf 'model=%s source=registry effort=%s\n' "$REVIEW_MODEL" "$REVIEW_EFFORT" > "$STATE_DIR/review-model"
 
@@ -321,7 +330,7 @@ case "$PREFLIGHT_MODE" in
     auto|force|off) ;;
     *)
         echo "dispatch-claude: CLAUDE_PREFLIGHT must be auto, force, or off (got: $PREFLIGHT_MODE)" >&2
-        exit 2 ;;
+        finish_dispatch 2 ;;
 esac
 
 OFFICIAL_CLI=0
@@ -341,7 +350,7 @@ PREFLIGHT_TIMEOUT="${CLAUDE_PREFLIGHT_TIMEOUT_SECONDS:-60}"
 case "$PREFLIGHT_TIMEOUT" in
     ''|*[!0-9]*|0)
         echo "dispatch-claude: CLAUDE_PREFLIGHT_TIMEOUT_SECONDS must be a positive integer" >&2
-        exit 2 ;;
+        finish_dispatch 2 ;;
 esac
 
 if [ "$RUN_PREFLIGHT" -eq 1 ]; then
@@ -411,9 +420,9 @@ if [ "$RUN_PREFLIGHT" -eq 1 ]; then
         fi
         cat "$PREFLIGHT_TAIL" >&2
         if [ "$PREFLIGHT_EXIT" -eq 124 ]; then
-            exit 124
+            finish_dispatch 124
         fi
-        exit 70
+        finish_dispatch 70
     fi
 fi
 
@@ -658,4 +667,4 @@ tail -n 80 "$STATE_DIR/tail.stderr-tmp" >&2 2>/dev/null || true
 # Do NOT force-kill stall-watch. It polls our PID via `kill -0` and exits
 # silently on its next interval after we die.
 
-exit "$CLAUDE_EXIT"
+finish_dispatch "$CLAUDE_EXIT"

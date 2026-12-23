@@ -229,6 +229,20 @@ $nowUnix = [int]([DateTimeOffset]::UtcNow).ToUnixTimeSeconds()
 [Console]::Out.WriteLine("STATE-DIR $stateDir")
 [Console]::Out.Flush()
 
+# Record explicit exits only. An interrupted wrapper may leave a live reviewer.
+function Complete-ClaudeDispatch([int]$Code) {
+    if ($Code -ne 0) {
+        $failure = Join-Path $stateDir 'claude-failure'
+        try {
+            [System.IO.File]::WriteAllText("$failure.tmp", [string]$Code)
+            [System.IO.File]::Move("$failure.tmp", $failure)
+        } catch {
+            [Console]::Error.WriteLine("dispatch-claude: could not record exit $Code")
+        }
+    }
+    exit $Code
+}
+
 # Resolve claude binary -----------------------------------------------------
 $claudeBin = if ($env:CLAUDE_BIN) { $env:CLAUDE_BIN } else { 'claude' }
 $exe = Resolve-AppPath $claudeBin
@@ -240,7 +254,7 @@ if (-not $exe) {
     ) -join "`r`n"
     [System.IO.File]::WriteAllText($tailPath, "$missingMessage`r`n")
     [Console]::Error.WriteLine($missingMessage)
-    exit 127
+    Complete-ClaudeDispatch 127
 }
 
 $tailPath = Join-Path $stateDir 'tail'
@@ -401,7 +415,7 @@ if (-not $reviewModel -or -not $reviewEffort) {
     ) -join "`r`n"
     [System.IO.File]::WriteAllText($tailPath, "$registryMessage`r`n")
     [Console]::Error.WriteLine($registryMessage)
-    exit 70
+    Complete-ClaudeDispatch 70
 }
 $reviewModelPath = Join-Path $stateDir 'review-model'
 [System.IO.File]::WriteAllText($reviewModelPath, "model=$reviewModel source=registry effort=$reviewEffort`n", $utf8NoBom)
@@ -421,7 +435,7 @@ $preflightMode = if ($env:CLAUDE_PREFLIGHT) {
 }
 if ($preflightMode -notin @('auto', 'force', 'off')) {
     [Console]::Error.WriteLine("dispatch-claude: CLAUDE_PREFLIGHT must be auto, force, or off (got: $preflightMode)")
-    exit 2
+    Complete-ClaudeDispatch 2
 }
 
 $officialCli = ([System.IO.Path]::GetFileName($exe) -match '^(?i:claude)(\.(exe|cmd))?$')
@@ -439,7 +453,7 @@ if ($env:CLAUDE_PREFLIGHT_TIMEOUT_SECONDS) {
     $parsedTimeout = 0
     if (-not [int]::TryParse($env:CLAUDE_PREFLIGHT_TIMEOUT_SECONDS, [ref]$parsedTimeout) -or $parsedTimeout -lt 1) {
         [Console]::Error.WriteLine('dispatch-claude: CLAUDE_PREFLIGHT_TIMEOUT_SECONDS must be a positive integer')
-        exit 2
+        Complete-ClaudeDispatch 2
     }
     $preflightTimeout = $parsedTimeout
 }
@@ -503,8 +517,8 @@ if ($runPreflight) {
             [Console]::Error.WriteLine('dispatch-claude: Claude CLI availability preflight failed; refusing to spend a review round.')
         }
         [Console]::Error.WriteLine((Get-Content -LiteralPath $preflightTail -Raw).TrimEnd())
-        if ($preflightExit -eq 124) { exit 124 }
-        exit 70
+        if ($preflightExit -eq 124) { Complete-ClaudeDispatch 124 }
+        Complete-ClaudeDispatch 70
     }
 }
 
@@ -830,4 +844,4 @@ if (Test-Path -LiteralPath $tailStderrPath -PathType Leaf) {
 # Do NOT force-kill stall-watch. It records the final poll and reaps only the
 # captured worker tree if the dispatcher disappears while a worker remains.
 
-exit $claudeExit
+Complete-ClaudeDispatch $claudeExit

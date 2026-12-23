@@ -290,7 +290,7 @@ try {
 $stateDirName = "prun-task-$repoHash-$UnitId-$PID-$nonce"
 $stateDir = Join-Path $tmpBase $stateDirName
 try {
-    New-Item -ItemType Directory -Path $stateDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $stateDir | Out-Null
 } catch {
     [Console]::Error.WriteLine("dispatch-task: failed to create state-dir: $stateDir")
     exit 2
@@ -609,4 +609,7 @@ if ($codexExit -eq 0 -and -not $resultReady) {
     $codexExit = 70
 }
 
+$exitPath = Join-Path $stateDir 'dispatch-exit'
+[System.IO.File]::WriteAllText("$exitPath.tmp", "$codexExit`n")
+[System.IO.File]::Move("$exitPath.tmp", $exitPath)
 exit $codexExit

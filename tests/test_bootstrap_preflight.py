@@ -127,7 +127,7 @@ def powershell_editions_or_fail(case: unittest.TestCase) -> list[str]:
 
 
 _POSIX_SANDBOX_TOOLS = (
-    "sed", "uname", "printf", "tr", "grep", "cat", "mkdir", "echo", "rm",
+    "sed", "uname", "printf", "tr", "grep", "cat", "mkdir", "rmdir", "echo", "rm",
     "dirname", "basename", "test", "ls", "head", "tail", "sh", "mv", "cp",
     "chmod", "mktemp", "sleep", "ln", "date", "nohup", "stat", "kill", "pkill",
 )
@@ -537,7 +537,7 @@ def _prepare_full_bootstrap_fixture(
         upstream_bootstrap = work / ".agent-config" / "repo" / "bootstrap"
         upstream_bootstrap.mkdir(parents=True, exist_ok=True)
         _write_text_lf(upstream_bootstrap / "todo-readme.md", TODO_README_BODY)
-    (work / ".agent-config" / "AGENTS.md").write_text("fetched rules\n", encoding="utf-8")
+    (work / ".agent-config" / "repo" / "AGENTS.md").write_text("fetched rules\n", encoding="utf-8")
     if composer_rc is not None:
         (scripts / "compose_packs.py").write_text(
             "from pathlib import Path\n"

@@ -5,12 +5,12 @@
 # notification, or a scheduled wakeup. A background unit that STALLS never completes, so it
 # never wakes the coordinator. This monitor turns a stall into a wake event: it runs in the
 # background and COMPLETES (printing a per-unit digest) on the first actionable event:
-#   - all units done (every unit has a real, non-FALLBACK result), or
+#   - all units done (every unit recorded exit 0 and a real, non-FALLBACK result), or
 #   - any unit stalled (its tail showed no growth for >= PRUN_STALL_THRESHOLD), or
-#   - any unit failed (a FALLBACK result, or a dead dispatch process with no result).
+#   - any unit failed (a FALLBACK result, missing exit evidence after death, or a failed dispatch).
 # Reuses the tail size+mtime liveness logic from implement-review's stall-watch.
 #
-# Args (positional): one or more <state-dir> paths emitted by dispatch-task-agy.py (the
+# Args (positional): one or more <state-dir> paths emitted by a task dispatcher (the
 #   `STATE-DIR <abs-path>` line). Each provides tail (growth), result-file (done/fail),
 #   and dispatch-pid (liveness).
 #
@@ -131,68 +131,52 @@ while :; do
     while [ "$i" -lt "$N" ]; do
         sd="${STATE_DIRS[$i]}"
         now=$(_now)
+        # Probe first so a dispatcher that exits during this poll cannot
+        # leave us looking at a pre-exit snapshot of its files.
+        pid=""; [ -f "$sd/dispatch-pid" ] && pid=$(head -n 1 "$sd/dispatch-pid" 2>/dev/null)
+        case "$pid" in ''|*[!0-9]*) pid="" ;; esac
+        dead=0
+        if [ -n "$pid" ] && ! probe=$(export LC_ALL=C; kill -0 "$pid" 2>&1) &&
+            [[ "$probe" == *"No such process"* ]]; then
+            dead=1
+        fi
         rf=""
         [ -f "$sd/result-file" ] && rf=$(head -n 1 "$sd/result-file" 2>/dev/null)
+        exited=0
+        [ -f "$sd/dispatch-exit" ] && exited=1
+        present=0
+        [ -f "$rf" ] && [ -s "$rf" ] && present=1
 
-        # Terminal? Result file present, non-empty, and quiet for the stable window.
-        terminal=0
-        result_present=0
-        if [ -n "$rf" ] && [ -s "$rf" ]; then
-            result_present=1
-            rmt=$(_mtime "$rf")
-            if [ $((now - rmt)) -ge "$STABLE_WINDOW" ]; then
-                terminal=1
-                # FALLBACK only when line 1 IS a FALLBACK-producer HEADER (the retired
-                # Codex dispatcher's backstop, kept for state written before it was
-                # retired, or the Agy dispatcher's own fallback): "# <unit-id> result
-                # (FALLBACK, ...", anchored and case-sensitive, so a real result whose
-                # first line merely quotes that text, or whose body mentions it, is done.
-                if head -n 1 "$rf" 2>/dev/null | grep -Eq '^# [A-Za-z0-9_-]+ result \(FALLBACK, '; then
-                    STATUS[$i]="failed(fallback)"; has_fail=1
-                else
-                    STATUS[$i]="done"
-                fi
-            fi
-        fi
-
-        if [ "$terminal" -eq 0 ]; then
-            all_done=0
-            if [ "$result_present" -eq 1 ]; then
-                # A non-empty result is already written; it is only stabilizing toward
-                # done/fallback. Never stall- or dead-classify a unit that produced a result.
-                STATUS[$i]="finishing"
+        if [ "$present" -eq 1 ] && { [ "$exited" -eq 1 ] || [ "$dead" -eq 1 ] || [ -z "$pid" ]; } &&
+            head -n 1 "$rf" 2>/dev/null | grep -Eq '^# [A-Za-z0-9_-]+ result \(FALLBACK, '; then
+            STATUS[$i]="failed(fallback)"; has_fail=1
+        elif [ "$exited" -eq 1 ]; then
+            if ! printf '0\n' | cmp -s - "$sd/dispatch-exit"; then
+                STATUS[$i]="failed(dispatch-exit)"; has_fail=1
+            elif [ "$present" -eq 0 ]; then
+                STATUS[$i]="failed(missing-result)"; has_fail=1
+            elif [ $((now - $(_mtime "$rf"))) -lt "$STABLE_WINDOW" ]; then
+                STATUS[$i]="finishing"; all_done=0
             else
-                # Probe dispatcher liveness on every poll before checking tail growth:
-                # a dead dispatcher with no result will never be collected, even while
-                # an orphaned worker keeps the tail moving.
-                pid=""; [ -f "$sd/dispatch-pid" ] && pid=$(head -n 1 "$sd/dispatch-pid" 2>/dev/null)
-                case "$pid" in ''|*[!0-9]*) pid="" ;; esac
-                # A sandbox can deny the probe even while the dispatcher is running.
-                if [ -n "$pid" ] && ! probe=$(export LC_ALL=C; kill -0 "$pid" 2>&1) &&
-                    [[ "$probe" == *"No such process"* ]]; then
-                    # Re-check the result file in case the dispatcher published it and
-                    # exited between the first check and the probe.
-                    if [ -n "$rf" ] && [ -s "$rf" ]; then
-                        STATUS[$i]="finishing"
-                    else
-                        STATUS[$i]="failed(dispatch-dead)"; has_fail=1
-                    fi
-                else
-                    tail_f="$sd/tail"
-                    csize=$(_size "$tail_f")
-                    cmt=0; [ -f "$tail_f" ] && cmt=$(_mtime "$tail_f")
-                    if [ "$csize" -gt "${LAST_SIZE[$i]}" ] || [ "$cmt" -gt "${LAST_MTIME[$i]}" ]; then
-                        LAST_SIZE[$i]="$csize"; LAST_MTIME[$i]="$cmt"; LAST_GROWTH[$i]="$now"
-                        STATUS[$i]="growing"
-                    else
-                        elapsed=$((now - ${LAST_GROWTH[$i]}))
-                        if [ "$elapsed" -ge "$THRESHOLD" ]; then
-                            STATUS[$i]="stalled(${elapsed}s)"; has_stall=1
-                        else
-                            STATUS[$i]="growing"
-                        fi
-                    fi
-                fi
+                STATUS[$i]="done"
+            fi
+        elif [ "$present" -eq 1 ] && { [ "$dead" -eq 1 ] || [ -z "$pid" ]; }; then
+            STATUS[$i]="unverified(no-exit)"; has_fail=1
+        elif [ "$dead" -eq 1 ]; then
+            STATUS[$i]="failed(dispatch-dead)"; has_fail=1
+        else
+            all_done=0
+            tail_f="$sd/tail"
+            csize=0; [ -f "$tail_f" ] && csize=$(_size "$tail_f")
+            cmt=0; [ -f "$tail_f" ] && cmt=$(_mtime "$tail_f")
+            if [ "$csize" -gt "${LAST_SIZE[$i]}" ] || [ "$cmt" -gt "${LAST_MTIME[$i]}" ]; then
+                LAST_SIZE[$i]="$csize"; LAST_MTIME[$i]="$cmt"; LAST_GROWTH[$i]="$now"
+            fi
+            elapsed=$((now - ${LAST_GROWTH[$i]}))
+            if [ "$elapsed" -ge "$THRESHOLD" ]; then
+                STATUS[$i]="stalled(${elapsed}s)"; has_stall=1
+            else
+                STATUS[$i]="growing"
             fi
         fi
         i=$((i + 1))

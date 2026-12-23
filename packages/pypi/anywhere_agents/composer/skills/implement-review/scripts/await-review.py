@@ -13,8 +13,8 @@ reviewer that has gone quiet; `stall-watch` already treats ten minutes of
 silence as a soft signal for the same reason, because long model generation is
 silent. Turning a shorter silence into a terminal verdict would rebuild the
 false-failure this script exists to remove, under a new name. `DEAD` therefore
-requires evidence that the round ended, which today means one thing: a stream
-death whose identity-checked reap completed. Everything else is `ALIVE`,
+requires a stream death with a completed identity-checked reap or a terminal
+Claude failure recorded by this dispatch. Otherwise the round stays `ALIVE`,
 carrying the reason that mattered at that instant, so the caller can escalate to
 its own timeout or to a human checkpoint. A published review with the wrong
 round marker is reported through that reason and does not end the round, because
@@ -45,7 +45,7 @@ round, and whichever comes first ends the call.
 Stdout: exactly one terminal line.
   REVIEW-READY <abs-path>
   ALIVE <state-dir> reason=<reason> tail-idle=<s> tail-size=<bytes>
-  DEAD <state-dir> reason=stream-death tail-idle=<s>
+  DEAD <state-dir> reason=stream-death|transport-failure|claude-exit-<code> tail-idle=<s>
   TIMEOUT <state-dir> round-deadline=<epoch>
   REAP-UNKNOWN <state-dir> tail-idle=<s>
 
@@ -224,6 +224,25 @@ def retry_in_flight(state_dir: Path, now: float) -> bool:
     return now - request_mtime <= RETRY_HANDOFF_GRACE_SECONDS
 
 
+def claude_failure(state_dir: Path, dispatch_time: int) -> str | None:
+    """Accept only terminal records from this attempt, never raw stderr."""
+    marker = state_dir / "transport-failure"
+    if (file_mtime(marker) or 0) >= dispatch_time:
+        try:
+            if marker.read_bytes().strip() == (
+                b"CLAUDE-TRANSPORT-FAILURE stderr matched a terminal auth/transport pattern"
+            ):
+                return "transport-failure"
+        except OSError:
+            pass
+    marker = state_dir / "claude-failure"
+    if (file_mtime(marker) or 0) >= dispatch_time:
+        code = read_int_file(marker)
+        if code:
+            return f"claude-exit-{code}"
+    return None
+
+
 def reap_completed(state_dir: Path) -> bool:
     """Stream death observed AND the identity-checked reap finished."""
     return ((state_dir / "stream-death").exists()
@@ -369,18 +388,21 @@ def main(argv: list[str] | None = None) -> int:
             review_path, args.round_num, pre_mtime, dispatch_time,
             args.quiet_for, now,
         )
-        if review.ready:
-            emit("REVIEW-READY", str(review_path.resolve()))
-            return 0
-
         print_now = tail_fingerprint(tail_file)
         if print_now != last_print:
             last_print = print_now
             last_change = now
         idle = max(0.0, now - last_change)
 
+        # Only a successful Claude dispatcher publishes its own review.
+        if failure := claude_failure(state_dir, dispatch_time):
+            emit("DEAD", str(state_dir), f"reason={failure}", f"tail-idle={idle:.0f}")
+            return 4
+        if review.ready:
+            emit("REVIEW-READY", str(review_path.resolve()))
+            return 0
         if review.settling:
-            # A published review outranks the death markers. The final attempt
+            # A published review outranks Codex stream death. The final attempt
             # can write its review and then end with the terminal stream
             # suffix, and on 2026-08-21 a reviewer published twice inside one
             # round. Ending here would discard a complete review that is one

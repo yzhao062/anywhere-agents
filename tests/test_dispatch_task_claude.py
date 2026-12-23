@@ -238,6 +238,9 @@ class DispatchTaskClaudeTests(unittest.TestCase):
                 self.result = self.root / f"worker-{expected}.md"
                 proc = self.dispatch(code=code, written="worker's findings", event=event)
                 self.assertEqual(proc.returncode, expected, proc.stderr)
+                state = self.state(proc)
+                self.assertEqual((state / "dispatch-exit").read_bytes(), f"{expected}\n".encode())
+                self.monitor(state, "failed(dispatch-exit)" if expected else "done")
                 self.assertEqual(self.result.read_text(), "worker's findings")
                 sibling = self.result.with_suffix(".response.md")
                 self.assertEqual(sibling.read_text().strip(), event["result"])
