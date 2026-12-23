@@ -335,6 +335,7 @@ def _bootstrap_main(argv: list[str]) -> int:
         return 1
 
     log("Running bootstrap (refreshes AGENTS.md, skills, settings)")
+    prior_run_id = _read_run_ledger(Path.cwd()).get("run_id")
     try:
         result = subprocess.run(interpreter_argv + [str(out_path)], check=False)
     except FileNotFoundError as exc:
@@ -342,12 +343,26 @@ def _bootstrap_main(argv: list[str]) -> int:
         return 2
 
     bootstrap_rc = result.returncode
+    if os.name == "posix" and bootstrap_rc < 0:
+        bootstrap_rc = 128 - bootstrap_rc
 
-    # v0.5.8: Gap A — always continue to the wheel-side reconcile regardless
-    # of bootstrap_rc.  When bootstrap.sh exits non-zero (e.g., the cloned
+    # v0.5.8: Gap A — when the bootstrap's composition fails (e.g., the cloned
     # v0.5.7 composer aborts on a drift gate that v0.5.8 fixes), the wheel-
-    # bundled composer + generator can still heal the project.  The early-
-    # return that was here before this fix prevented recovery in that case.
+    # bundled composer + generator can still heal the project.  That is the
+    # only failure they repair. Project settings refusals also stay failures.
+    # A missing tool or a failed fetch must reach
+    # the caller: composing then would use the old cache and could replace
+    # newer pack content with the wheel's bundled versions.
+    if bootstrap_rc != 0 and not _compose_failed(
+        _read_run_ledger(Path.cwd()), prior_run_id
+    ):
+        log(
+            f"Bootstrap exited with code {bootstrap_rc} without a failed "
+            "composition to repair; preserving that exit code and skipping "
+            "wheel-side recovery."
+        )
+        _render_banner_report(Path.cwd(), bootstrap_rc)
+        return bootstrap_rc
     if bootstrap_rc != 0:
         log(
             f"Bootstrap exited with code {bootstrap_rc}; "
@@ -370,7 +385,7 @@ def _bootstrap_main(argv: list[str]) -> int:
     if getattr(args, "no_apply_drift", False):
         fix_argv.append("--no-apply-drift")
     prior_internal = os.environ.get(_ALIAS_NOTICE_SUPPRESS_ENV)
-    os.environ[_ALIAS_NOTICE_SUPPRESS_ENV] = "1"
+    os.environ[_ALIAS_NOTICE_SUPPRESS_ENV] = "recover-compose" if bootstrap_rc else "1"
     try:
         fix_rc = main(fix_argv)
     except SystemExit as exc:
@@ -392,6 +407,34 @@ def _bootstrap_main(argv: list[str]) -> int:
     # whose clone predates the renderer.
     _render_banner_report(Path.cwd(), rc)
     return rc
+
+
+def _read_run_ledger(project_root: Path) -> dict[str, Any]:
+    """Return ``.agent-config/last-run.json``, or ``{}`` when unreadable."""
+    import json
+    path = project_root / ".agent-config" / "last-run.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _compose_failed(ledger: dict[str, Any], prior_run_id: object) -> bool:
+    """True when the run that just ended recorded a failed composition.
+
+    ``prior_run_id`` is what the ledger held before the run, so a record left
+    by an earlier run is not read as this one's.
+    """
+    if ledger.get("run_id") in (None, prior_run_id):
+        return False
+    steps = ledger.get("steps")
+    return isinstance(steps, list) and any(
+        isinstance(step, dict)
+        and step.get("phase") == "compose"
+        and step.get("status") == "failed"
+        for step in steps
+    )
 
 
 def _bootstrap_outcome(bootstrap_rc: int, fix_rc: int) -> int:
@@ -3455,6 +3498,9 @@ def _pack_verify_fix(user_config_path, project_root, args):
                     )
                     return rc
                 return 0
+            if os.environ.get(_ALIAS_NOTICE_SUPPRESS_ENV) == "recover-compose":
+                log("No pack changes to apply. The failed composition was not repaired.")
+                return 1
             # No drift, no bad: legacy v0.5.8 nothing-to-repair path
             # preserved (generator-only heal). The "nothing to repair"
             # output stays so existing v0.5.x test pins continue to pass.

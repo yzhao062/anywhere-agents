@@ -984,45 +984,11 @@ maybe_update_grok_cli() {
   return 0
 }
 
-# Legacy AC -> AA migration for direct shell-bootstrap runs. If the
-# persisted upstream or cached repo origin still points at agent-config
-# and the caller did not pass an explicit upstream, clone anywhere-agents
-# afresh. The old cache is replaced only after that clone succeeds.
-_legacy_ac=0
-if [ -z "$_POS_UPSTREAM" ] && [ -z "${AGENT_CONFIG_UPSTREAM:-}" ]; then
-  if [ -f .agent-config/upstream ] && [ "$(tr -d '\r\n\t ' < .agent-config/upstream)" = "yzhao062/agent-config" ]; then
-    _legacy_ac=1
-  elif [ -f .agent-config/repo/.git/config ] && git -C .agent-config/repo --git-dir=.git remote get-url origin 2>/dev/null | grep -Eiq '(^|[:/])yzhao062/agent-config(\.git)?/?$'; then
-    _legacy_ac=1
-  fi
-fi
-if [ "$_legacy_ac" = "1" ]; then
-  printf '%s\n' '[anywhere-agents] Migrating from agent-config bootstrap to anywhere-agents...' >&2
-fi
-
 # Resolve Python once before the network-backed fetch and this run's user-level
 # helper deployment. Every later Python-backed phase reuses this snapshot.
 _py=$(_find_python || true)
 
-# Upstream cascade: argv > env var > persisted file > hardcoded default.
-# Forkers can persist a different default in their fork; consumers can pass
-# upstream via `bash .agent-config/bootstrap.sh <user>/<repo>` or the
-# $AGENT_CONFIG_UPSTREAM environment variable.
-UPSTREAM=""
-if [ -n "$_POS_UPSTREAM" ]; then
-  UPSTREAM="$_POS_UPSTREAM"
-elif [ -n "${AGENT_CONFIG_UPSTREAM:-}" ]; then
-  UPSTREAM="$AGENT_CONFIG_UPSTREAM"
-elif [ "$_legacy_ac" != "1" ] && [ -f .agent-config/upstream ]; then
-  UPSTREAM="$(tr -d '\r\n' < .agent-config/upstream)"
-fi
-UPSTREAM="${UPSTREAM:-yzhao062/anywhere-agents}"
 mkdir -p .agent-config
-# A persisted upstream is part of the last usable configuration, so a new value
-# replaces it only after a fetch from it succeeds. With nothing persisted yet,
-# record the request now so that the next run retries the same upstream.
-[ -f .agent-config/upstream ] || printf '%s' "$UPSTREAM" > .agent-config/upstream
-_LEDGER_UPSTREAM="$UPSTREAM"
 _ledger_step preflight repo ok
 
 # Every fetch operation below is checked. A failure ends the run before anything
@@ -1045,10 +1011,22 @@ _cache_git() {
 
 _fetch_stage=$(mktemp -d .agent-config/.fetch.XXXXXX) || _fetch_failed $? "could not create a staging directory"
 
+# Ubuntu 26.04 uutils mkdir can report success to a loser of the race
+# (LP #2171333). Only the creator prints a receipt with -v. Some BusyBox
+# builds accept -v silently, so probe in the private staging directory.
+_verbose=$(mkdir -v "$_fetch_stage/probe" 2>/dev/null)
+_claim_fetch_lock() {
+  if [ -n "$_verbose" ]; then
+    _created=$(mkdir -v "$_fetch_lock" 2>/dev/null) && [ -n "$_created" ]
+  else
+    mkdir "$_fetch_lock" 2>/dev/null
+  fi
+}
+
 # Bash and PowerShell contend for the same path. Reclaim only a dead
 # Bash owner's exact entry. A simultaneous waiter cannot remove a new owner.
 _waited=0
-until mkdir "$_fetch_lock" 2>/dev/null; do
+until _claim_fetch_lock; do
   if [ -d "$_fetch_lock" ] && [ ! -L "$_fetch_lock" ]; then
     for _entry in "$_fetch_lock"/bash-*; do
       [ -d "$_entry" ] || continue
@@ -1065,6 +1043,43 @@ until mkdir "$_fetch_lock" 2>/dev/null; do
 done
 mkdir "$_fetch_lock/bash-$$" || _fetch_failed $? "could not record fetch owner"
 _fetch_owner="$_fetch_lock/bash-$$"
+
+# Legacy AC -> AA migration for direct shell-bootstrap runs. If the
+# persisted upstream or cached repo origin still points at agent-config
+# and the caller did not pass an explicit upstream, clone anywhere-agents
+# afresh. The old cache is replaced only after that clone succeeds.
+_legacy_ac=0
+if [ -z "$_POS_UPSTREAM" ] && [ -z "${AGENT_CONFIG_UPSTREAM:-}" ]; then
+  if [ -f .agent-config/upstream ] && [ "$(tr -d '\r\n\t ' < .agent-config/upstream)" = "yzhao062/agent-config" ]; then
+    _legacy_ac=1
+  elif [ -f .agent-config/repo/.git/config ] && git -C .agent-config/repo --git-dir=.git remote get-url origin 2>/dev/null | grep -Eiq '(^|[:/])yzhao062/agent-config(\.git)?/?$'; then
+    _legacy_ac=1
+  fi
+fi
+if [ "$_legacy_ac" = "1" ]; then
+  printf '%s\n' '[anywhere-agents] Migrating from agent-config bootstrap to anywhere-agents...' >&2
+fi
+
+# Upstream cascade: argv > env var > persisted file > hardcoded default.
+# Forkers can persist a different default in their fork; consumers can pass
+# upstream via `bash .agent-config/bootstrap.sh <user>/<repo>` or the
+# $AGENT_CONFIG_UPSTREAM environment variable.
+UPSTREAM=""
+if [ -n "$_POS_UPSTREAM" ]; then
+  UPSTREAM="$_POS_UPSTREAM"
+elif [ -n "${AGENT_CONFIG_UPSTREAM:-}" ]; then
+  UPSTREAM="$AGENT_CONFIG_UPSTREAM"
+elif [ "$_legacy_ac" != "1" ] && [ -f .agent-config/upstream ]; then
+  UPSTREAM="$(tr -d '\r\n' < .agent-config/upstream)"
+fi
+UPSTREAM="${UPSTREAM:-yzhao062/anywhere-agents}"
+# A persisted upstream is part of the last usable configuration, so a new value
+# replaces it only after a fetch from it succeeds. With nothing persisted yet,
+# record the request now so that the next run retries the same upstream.
+if [ ! -f .agent-config/upstream ]; then
+  printf '%s' "$UPSTREAM" > .agent-config/upstream || _fetch_failed $? "could not record upstream"
+fi
+_LEDGER_UPSTREAM="$UPSTREAM"
 
 REPO_URL="https://github.com/$UPSTREAM.git"
 if [ -d .agent-config/repo/.git ] && [ "$_legacy_ac" != "1" ]; then
@@ -1275,6 +1290,8 @@ if [ -d .agent-config/repo/.claude/commands ]; then
   cp -f .agent-config/repo/.claude/commands/*.md .claude/commands/
   _ledger_target .claude/commands
 fi
+_project_settings_rc=0
+_project_settings_reason=""
 if [ -f .agent-config/repo/.claude/settings.json ]; then
   if [ -f .claude/settings.json ]; then
     # Both entry points run this one helper, so the merge semantics and the
@@ -1283,14 +1300,25 @@ if [ -f .agent-config/repo/.claude/settings.json ]; then
     # carry the file, and that must not fail the run.
     if [ -n "$_py" ] && [ -f .agent-config/repo/scripts/merge_settings.py ]; then
       "$_py" .agent-config/repo/scripts/merge_settings.py \
-        .claude/settings.json .agent-config/repo/.claude/settings.json
+        .claude/settings.json .agent-config/repo/.claude/settings.json || _project_settings_rc=$?
+    elif [ -f .agent-config/repo/scripts/merge_settings.py ]; then
+      _project_settings_reason="no Python to merge .claude/settings.json; target left unchanged"
+      printf 'warning: %s\n' "$_project_settings_reason" >&2
     fi
   else
-    cp -f .agent-config/repo/.claude/settings.json .claude/settings.json
+    cp -f .agent-config/repo/.claude/settings.json .claude/settings.json || _project_settings_rc=$?
   fi
   _ledger_target .claude/settings.json
 fi
-_ledger_step project_files repo ok
+if [ -n "$_project_settings_reason" ]; then
+  _LEDGER_INCOMPLETE=true
+  _ledger_step project_files repo failed null "$_project_settings_reason"
+elif [ "$_project_settings_rc" -ne 0 ]; then
+  _LEDGER_INCOMPLETE=true
+  _ledger_step project_files repo failed "$_project_settings_rc" "could not apply .claude/settings.json"
+else
+  _ledger_step project_files repo ok
+fi
 # --- User-level setup: hooks and settings ---
 # This section modifies ~/.claude/ (user-level, not project-level).
 # It deploys a PreToolUse hook guard and merges shared permission settings.
@@ -1463,6 +1491,7 @@ except Exception:
   _ledger_target '~/.claude.json'
 fi
 if [ -n "${_SETTINGS_MERGE_REASON:-}" ]; then
+  _LEDGER_INCOMPLETE=true
   _ledger_step user_files user failed null "$_SETTINGS_MERGE_REASON"
 else
   _ledger_step user_files user ok
@@ -1596,3 +1625,4 @@ else
 fi
 
 maybe_update_grok_cli || true
+[ "$_project_settings_rc" -eq 0 ] || exit 1

@@ -71,7 +71,7 @@ Verification: <commands or checks, or none>
 
 
 def run_worker(command: list[str], scratch: Path, env: dict[str, str], state: Path,
-               timeout: int, stall: int) -> tuple[int, str]:
+               timeout: int, stall: int, stop_signals: list[int]) -> tuple[int, str]:
     # Direct file descriptors keep the monitor live even for large prompts and streams.
     with (state / "prompt-relay").open("rb") as prompt, (state / "tail").open("wb") as out, \
             (state / "tail.stderr-tmp").open("wb") as err:
@@ -89,6 +89,8 @@ def run_worker(command: list[str], scratch: Path, env: dict[str, str], state: Pa
                     return code, f"Claude exited with code {code}" if code else ""
                 except subprocess.TimeoutExpired:
                     pass
+                if stop_signals:
+                    return prun.stop_outcome(stop_signals)
                 now = time.monotonic()
                 if now - start >= timeout:
                     return 124, f"Claude timed out after {timeout}s"
@@ -204,8 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         "--session-id", session, "--strict-mcp-config", "--mcp-config", str(state / "empty-mcp.json"),
         "--verbose", "--output-format", "stream-json", "--include-partial-messages",
     ]
+    stop_signals = prun.catch_stop_signals()
     try:
-        code, reason = run_worker(command, scratch, env, state, timeout, stall)
+        code, reason = run_worker(command, scratch, env, state, timeout, stall, stop_signals)
     except OSError as exc:
         code, reason = 70, f"failed to run Claude Code: {exc}"
 
@@ -222,6 +225,8 @@ def main(argv: list[str] | None = None) -> int:
     if error:
         code = code or 70
         reason = f"{reason}. {error}" if reason else error
+    if stop_signals:  # outranks whatever the worker reported
+        code, reason = prun.stop_outcome(stop_signals)
     worker_wrote = result.is_file() and result.stat().st_size > 0
     if worker_wrote:
         if response:
@@ -231,9 +236,11 @@ def main(argv: list[str] | None = None) -> int:
             code, reason = 70, "Claude returned a missing or implausibly short final response"
         text = fallback(state, args.unit_id, reason) if code else response + "\n"
         prun.atomic_publish(result, text, session)
-    if code:
-        print(f"dispatch-task-claude: {reason}", file=sys.stderr)
+    if stop_signals:  # one can also arrive while the result is being published
+        code, reason = prun.stop_outcome(stop_signals)
     prun.atomic_publish(state / "dispatch-exit", f"{code}\n", session)
+    if code:  # printed last: a hangup can take stderr with it
+        print(f"dispatch-task-claude: {reason}", file=sys.stderr)
     return code
 
 

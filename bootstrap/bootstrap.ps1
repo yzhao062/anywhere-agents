@@ -609,50 +609,12 @@ function Deploy-UserHelper([string]$Source, [string]$Destination, [string]$Ledge
 Invoke-GitPreflight
 if ($env:AGENT_CONFIG_PREFLIGHT_TEST) { exit 0 }
 
-# Legacy AC -> AA migration for direct PowerShell-bootstrap runs. If the
-# persisted upstream or cached repo origin still points at agent-config
-# and the caller did not pass an explicit upstream, clone anywhere-agents
-# afresh. The old cache is replaced only after that clone succeeds.
-$explicitUpstream = $PSBoundParameters.ContainsKey('Upstream') -or $env:AGENT_CONFIG_UPSTREAM
-$legacyAC = $false
-if (-not $explicitUpstream) {
-  if (Test-Path .agent-config/upstream) {
-    $persisted = (Get-Content .agent-config/upstream -Raw).Replace("`r", "").Replace("`n", "").Trim()
-    if ($persisted -eq 'yzhao062/agent-config') { $legacyAC = $true }
-  }
-  if (-not $legacyAC -and (Test-Path .agent-config/repo/.git/config)) {
-    try {
-      $originUrl = git -C .agent-config/repo '--git-dir=.git' remote get-url origin 2>$null
-      if ($originUrl -match '(^|[:/])yzhao062/agent-config(\.git)?/?$') { $legacyAC = $true }
-    } catch {}
-  }
-}
-if ($legacyAC) {
-  [Console]::Error.WriteLine('[anywhere-agents] Migrating from agent-config bootstrap to anywhere-agents...')
-}
-
 # Resolve Python once before the network-backed fetch and this run's user-level
 # helper deployment. Every later Python-backed phase reuses this snapshot.
 $pyCmd = Find-RealPython
 
-# Upstream cascade: argv > env var > persisted file > hardcoded default.
-# Forkers can persist a different default in their fork; consumers can pass
-# upstream via `.\.agent-config\bootstrap.ps1 <user>/<repo>` or the
-# $env:AGENT_CONFIG_UPSTREAM environment variable.
-if (-not $Upstream) { $Upstream = $env:AGENT_CONFIG_UPSTREAM }
-if (-not $Upstream -and -not $legacyAC -and (Test-Path .agent-config/upstream)) {
-  $Upstream = (Get-Content .agent-config/upstream -Raw).Trim()
-}
-if (-not $Upstream) { $Upstream = 'yzhao062/anywhere-agents' }
 New-Item -ItemType Directory -Force -Path .agent-config | Out-Null
-# A persisted upstream is part of the last usable configuration, so a new value
-# replaces it only after a fetch from it succeeds. With nothing persisted yet,
-# record the request now so that the next run retries the same upstream.
-if (-not (Test-Path .agent-config/upstream)) {
-  Set-Content -Path .agent-config/upstream -Value $Upstream -NoNewline
-}
 try {
-  $script:LedgerUpstream = $Upstream
   Add-LedgerStep 'preflight' 'repo' 'ok'
 } catch {}
 
@@ -883,8 +845,7 @@ function Backup-SettingsFile([string]$Path) {
 # destroyed them: a target holding `{` came back as one newline under Windows
 # PowerShell 5.1 and as `null` under PowerShell 7, and a target holding an
 # invalid UTF-8 byte came back with U+FFFD, both with the run reporting
-# success. The Bash entry point does not read the exit code at all, so leaving
-# the file alone is also what makes the two agree.
+# success. Both entry points now report a failed merge and preserve the target.
 function Invoke-SettingsMerge([string]$TargetPath, [string]$SharedPath, [switch]$RetireWithdrawn) {
   $helper = '.agent-config/repo/scripts/merge_settings.py'
   if (-not $pyCmd) { return $false }
@@ -1402,7 +1363,7 @@ Invoke-Fetch 'could not create a staging directory' {
   New-Item -ItemType Directory -Path $fetchStage -ErrorAction Stop | Out-Null
 }
 
-# Create the same exclusive file as Bash. Close only our own handle.
+# Contend for the same path as the Bash lock directory. Close only our own handle.
 for ($waited = 0; $waited -le 60; $waited++) {
   try {
     $script:fetchHandle = [System.IO.FileStream]::new($fetchLock,
@@ -1414,6 +1375,45 @@ for ($waited = 0; $waited -le 60; $waited++) {
     Start-Sleep -Seconds 1
   }
 }
+
+# Legacy AC -> AA migration for direct PowerShell-bootstrap runs. If the
+# persisted upstream or cached repo origin still points at agent-config
+# and the caller did not pass an explicit upstream, clone anywhere-agents
+# afresh. The old cache is replaced only after that clone succeeds.
+$explicitUpstream = $PSBoundParameters.ContainsKey('Upstream') -or $env:AGENT_CONFIG_UPSTREAM
+$legacyAC = $false
+if (-not $explicitUpstream) {
+  if (Test-Path .agent-config/upstream) {
+    $persisted = (Get-Content .agent-config/upstream -Raw).Replace("`r", "").Replace("`n", "").Trim()
+    if ($persisted -eq 'yzhao062/agent-config') { $legacyAC = $true }
+  }
+  if (-not $legacyAC -and (Test-Path .agent-config/repo/.git/config)) {
+    try {
+      $originUrl = git -C .agent-config/repo '--git-dir=.git' remote get-url origin 2>$null
+      if ($originUrl -match '(^|[:/])yzhao062/agent-config(\.git)?/?$') { $legacyAC = $true }
+    } catch {}
+  }
+}
+if ($legacyAC) {
+  [Console]::Error.WriteLine('[anywhere-agents] Migrating from agent-config bootstrap to anywhere-agents...')
+}
+
+# Upstream cascade: argv > env var > persisted file > hardcoded default.
+# Forkers can persist a different default in their fork; consumers can pass
+# upstream via `.\.agent-config\bootstrap.ps1 <user>/<repo>` or the
+# $env:AGENT_CONFIG_UPSTREAM environment variable.
+if (-not $Upstream) { $Upstream = $env:AGENT_CONFIG_UPSTREAM }
+if (-not $Upstream -and -not $legacyAC -and (Test-Path .agent-config/upstream)) {
+  $Upstream = (Get-Content .agent-config/upstream -Raw).Trim()
+}
+if (-not $Upstream) { $Upstream = 'yzhao062/anywhere-agents' }
+# A persisted upstream is part of the last usable configuration, so a new value
+# replaces it only after a fetch from it succeeds. With nothing persisted yet,
+# record the request now so that the next run retries the same upstream.
+if (-not (Test-Path .agent-config/upstream)) {
+  Invoke-Fetch 'could not record upstream' { Set-Content -Path .agent-config/upstream -Value $Upstream -NoNewline -ErrorAction Stop }
+}
+$script:LedgerUpstream = $Upstream
 
 $RepoUrl = "https://github.com/$Upstream.git"
 $warmCache = (Test-Path .agent-config/repo/.git) -and -not $legacyAC
@@ -1661,17 +1661,25 @@ if (Test-Path .agent-config/repo/.claude/settings.json) {
       }
     }
   } else {
-    Copy-Item .agent-config/repo/.claude/settings.json .claude/settings.json -Force
+    try {
+      Copy-Item .agent-config/repo/.claude/settings.json .claude/settings.json -Force -ErrorAction Stop
+    } catch {
+      $script:SettingsMergeReason = "could not install .claude/settings.json: $($_.Exception.Message)"
+      [Console]::Error.WriteLine("warning: $script:SettingsMergeReason")
+    }
   }
   try { Add-LedgerTarget '.claude/settings.json' } catch {}
 }
 try {
   if ($script:SettingsMergeReason) {
     Add-LedgerStep 'project_files' 'repo' 'failed' $null $script:SettingsMergeReason
+    $script:LedgerIncomplete = $true
   } else {
     Add-LedgerStep 'project_files' 'repo' 'ok'
   }
 } catch {}
+$projectSettingsFailed = [bool]$script:SettingsMergeReason
+$script:SettingsMergeReason = $null
 # --- User-level setup: hooks and settings ---
 # This section modifies ~/.claude/ (user-level, not project-level).
 # It deploys a PreToolUse hook guard and merges shared permission settings.
@@ -1709,9 +1717,6 @@ Deploy-UserHelper .agent-config/repo/scripts/statusline.py (Join-Path $userClaud
 Deploy-UserHelper .agent-config/repo/scripts/agent-quota.py (Join-Path $userClaude 'agent-quota.py') '~/.claude/agent-quota.py'
 if (Test-Path .agent-config/repo/user/settings.json) {
   New-Item -ItemType Directory -Force -Path $userClaude | Out-Null
-  # The project phase has already recorded its own outcome, so the user phase
-  # starts clean rather than inheriting a project failure.
-  $script:SettingsMergeReason = $null
   $userSettings = Join-Path $userClaude 'settings.json'
   if (Invoke-SettingsMerge $userSettings '.agent-config/repo/user/settings.json' -RetireWithdrawn) {
     # The helper ran and took the lock itself; its exit code already decided
@@ -1789,6 +1794,7 @@ if (Test-Path $claudeJson) {
 try {
   if ($script:SettingsMergeReason) {
     Add-LedgerStep 'user_files' 'user' 'failed' $null $script:SettingsMergeReason
+    $script:LedgerIncomplete = $true
   } else {
     Add-LedgerStep 'user_files' 'user' 'ok'
   }
@@ -1906,4 +1912,5 @@ try {
   Write-Ledger 'finalize' (-not $script:LedgerIncomplete)
 } catch {}
 try { Invoke-GrokAutoUpdate } catch {}
+if ($projectSettingsFailed) { Exit-Bootstrap 1 }
 Invoke-BannerRender 0

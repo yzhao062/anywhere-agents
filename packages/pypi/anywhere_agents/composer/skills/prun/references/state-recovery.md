@@ -4,7 +4,9 @@ Read this when a run was interrupted, or when `gather` replaces `monitor`.
 
 ## gather usage
 
-Pass the original attempt directories to wait for dispatch outcomes. Use `gather.ps1` on Windows.
+Use the gather script shipped with the dispatcher. Older file-only versions can
+report `DONE` for a running unit when passed a directory. Pass the original
+attempt directories to wait for dispatch outcomes. Use `gather.ps1` on Windows.
 
 ```
 bash scripts/gather.sh <state-dir-1> <state-dir-2> ...
@@ -21,6 +23,23 @@ bash scripts/gather.sh <state-dir-1> <state-dir-2> ...
 - The default quiet window is 10 seconds. Exit 0 means every input reached `DONE` or `LANDED`.
   Other terminal statuses yield 3 after collection. Timeout returns 2 with `TIMEOUT remaining=<k>`.
   Give every attempt a fresh result path, including retries.
+
+## Retrying after a dispatcher stopped
+
+On POSIX, SIGTERM or SIGHUP sent to the Claude or Agy dispatcher ends its worker's process tree,
+records 128 plus the signal number in `dispatch-exit`, and leaves a `FALLBACK` result unless the
+worker had written its own. A HUP that was already ignored, as under `nohup`, stays ignored.
+
+`failed(dispatch-dead)` and `unverified(no-exit)` do not show that the worker stopped. SIGKILL
+cannot be caught, and the Codex and Grok dispatchers have no such cleanup. Neither does an older
+Claude or Agy copy, whether it came from a `.claude/skills/` or `.agent-config/repo/` not yet
+refreshed, or was already running when the files changed. Before a retry, rule out a live worker.
+`pgrep -f '<state-dir-name>/(empty-mcp\.json|agy\.log)'` finds a Claude or Agy worker by a file its
+command line names, and skips a monitor that names only the directory. It cannot find commands the
+worker started. For Codex, look for the exact `<state-dir>/last-message` output
+argument. For Grok, check `worker-pid-unverified` against the live process's
+command, start time and working directory. Do not signal a process on PID
+evidence alone. Give any retry a fresh clone and a fresh result path.
 
 ## report-state usage
 

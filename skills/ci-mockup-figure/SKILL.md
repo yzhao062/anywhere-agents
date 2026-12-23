@@ -413,9 +413,9 @@ For work plan timeline figures, use a standalone HTML file with CSS grid.
   → Margins: None → Save.
 - Insert as `figure[t]` full-width (timelines need the detail).
 
-## Phase 3: Review with Codex
+## Phase 3: Independent review
 
-Use the `implement-review` skill to send the staged figure to Codex for review.
+Use `implement-review` to select independent reviewers for the staged figure and exclude the coordinator.
 Key review points (apply to both HTML and abstract paths):
 
 1. **Scientific accuracy** — are dataset names, diagnostics, and workflow steps
@@ -604,5 +604,5 @@ No LaTeX environments. No `pdfcrop`. The PNG is the deliverable.
 - [ ] Captions describing visible content with explicit branch/mode labeling
 - [ ] Legend swatches match actual bar/card colors in the figure
 - [ ] Bib entries for any cited data products (NASA, USGS, etc.)
-- [ ] Codex review passed (scientific accuracy, legibility, differentiation)
+- [ ] Independent review passed (scientific accuracy, legibility, differentiation)
 - [ ] For Yue Zhao's paper or proposal figure: compare the rendered output with the selected gallery images and reference-to-design mapping (Overview). Revise unmet requirements or report a necessary departure with its task constraint.

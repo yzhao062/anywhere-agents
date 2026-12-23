@@ -14,6 +14,7 @@ import io
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -3175,14 +3176,21 @@ class V054BootstrapAutoReconcileTests(unittest.TestCase):
                 captured.append(list(argv) if argv else [])
                 return 0  # recovery succeeds
 
-            class FakeResult:
-                returncode = 1  # bootstrap script failed
+            def failed_compose(cmd, **kwargs):
+                # A bootstrap whose composer failed records that step.
+                record = pathlib.Path(d) / ".agent-config" / "last-run.json"
+                record.write_text(
+                    '{"run_id": "this-run", "steps": '
+                    '[{"phase": "compose", "status": "failed"}]}',
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(cmd, 1)
 
             original_cwd = os.getcwd()
             try:
                 os.chdir(d)
                 with patch.object(cli, "_user_config_path", return_value=user_config_path), \
-                     patch("subprocess.run", return_value=FakeResult()), \
+                     patch("subprocess.run", side_effect=failed_compose), \
                      patch("urllib.request.urlretrieve"), \
                      patch.object(cli, "_detect_legacy_ac", return_value=False), \
                      patch.object(cli, "main", side_effect=fake_main), \

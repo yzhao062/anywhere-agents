@@ -4,9 +4,11 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -20,6 +22,7 @@ SUCCESS = {"type": "result", "subtype": "success", "is_error": False, "result": 
 FAKE_CLAUDE = r"""#!/usr/bin/env python3
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -42,6 +45,19 @@ if "written" in case:
 print(json.dumps(dict(type="system", subtype="init", session_id=sid)), flush=True)
 if case.get("stall"):
     time.sleep(30)
+if case.get("hold"):
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    (root / "pids.tmp").write_text(f"{os.getpid()} {child.pid}")
+    (root / "pids.tmp").replace(root / "pids")
+    deadline = time.monotonic() + 30
+    while not (root / "release").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    child.kill()
+    child.wait()
+if "signal_parent" in case:
+    os.kill(os.getppid(), case["signal_parent"])
 if case["event"]:
     print(json.dumps(case["event"]))
 sys.exit(case.get("code", 0))
@@ -80,15 +96,54 @@ class DispatchTaskClaudeTests(unittest.TestCase):
             "AGENT_MODELS_FILE": str(registry_file),
         }
 
-    def dispatch(self, *args, event=SUCCESS, model="unit-test", effort="medium", **case):
+    def command(self, *args, event=SUCCESS, model="unit-test", effort="medium", **case):
         case.update(event=event, model=model, effort=effort, target=str(self.result))
         (self.root / "case.json").write_text(json.dumps(case))
+        return [sys.executable, self.dispatcher, "--unit-id", "unit_a",
+                "--prompt-file", self.prompt, "--result-file", self.result, *args]
+
+    def dispatch(self, *args, **case):
         return subprocess.run(
-            [sys.executable, self.dispatcher, "--unit-id", "unit_a",
-             "--prompt-file", self.prompt, "--result-file", self.result, *args],
+            self.command(*args, **case),
             cwd=self.root, env=self.env, stdin=subprocess.DEVNULL,
             capture_output=True, text=True, timeout=15,
         )
+
+    def hold(self, **options):
+        """Start a dispatch and return once its worker and grandchild are running."""
+        ready = self.root / "pids"
+        ready.unlink(missing_ok=True)
+        proc = subprocess.Popen(
+            self.command(hold=True), cwd=self.root, env=self.env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **options,
+        )
+
+        def stop():
+            (self.root / "release").touch()
+            proc.kill()
+            proc.wait()
+            proc.stdout.close()
+            proc.stderr.close()
+
+        self.addCleanup(stop)
+        deadline = time.monotonic() + 10
+        while not ready.exists():
+            self.assertIsNone(proc.poll(), "dispatcher exited before its worker was ready")
+            self.assertLess(time.monotonic(), deadline, "worker never became ready")
+            time.sleep(0.02)
+        pids = [int(pid) for pid in ready.read_text().split()]
+        return proc, pids
+
+    def assert_gone(self, pid):
+        # A killed grandchild lingers until init reaps it.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            self.assertLess(time.monotonic(), deadline, f"process {pid} outlived the dispatcher")
+            time.sleep(0.02)
 
     def state(self, proc):
         self.assertRegex(proc.stdout, r"^STATE-DIR /[^\n]+$", proc.stderr)
@@ -257,6 +312,50 @@ class DispatchTaskClaudeTests(unittest.TestCase):
         proc = self.dispatch(stall=True)
         self.assertEqual(proc.returncode, 124, proc.stderr)
         self.monitor(self.state(proc), "failed(fallback)")
+
+    def test_a_stop_signal_to_the_dispatcher_alone_ends_the_worker_tree(self):
+        for signum, hung_up in ((signal.SIGTERM, False), (signal.SIGHUP, True)):
+            with self.subTest(signum.name):
+                self.result = self.root / f"{signum.name}.md"
+                proc, pids = self.hold(
+                    preexec_fn=lambda sig=signum: signal.signal(sig, signal.SIG_DFL)
+                )
+                if hung_up:
+                    proc.stderr.close()  # a hangup can take the caller's pipe with it
+                proc.send_signal(signum)
+                proc.wait(timeout=15)
+                for pid in pids:
+                    self.assert_gone(pid)
+                state = Path(proc.stdout.read().strip().split(" ", 1)[1])
+                code = 128 + signum
+                if hung_up:
+                    self.assertNotEqual(proc.returncode, 0)
+                else:
+                    self.assertEqual(proc.returncode, code, proc.stderr.read())
+                self.assertEqual((state / "dispatch-exit").read_text(), f"{code}\n")
+                self.assertIn(signum.name, self.result.read_text().splitlines()[1])
+                self.monitor(state, "failed(fallback)")
+
+    def test_a_stop_signal_outranks_a_worker_that_succeeded(self):
+        for name, options, status in (
+            ("response", {}, "failed(fallback)"),
+            ("written", {"written": "worker's findings"}, "failed(dispatch-exit)"),
+        ):
+            with self.subTest(name):
+                self.result = self.root / f"{name}.md"
+                proc = self.dispatch(signal_parent=signal.SIGTERM, **options)
+                self.assertEqual(proc.returncode, 128 + signal.SIGTERM, proc.stderr)
+                state = self.state(proc)
+                self.assertEqual((state / "dispatch-exit").read_text(), f"{proc.returncode}\n")
+                self.monitor(state, status)
+
+    def test_an_ignored_hangup_stays_ignored(self):
+        proc, _ = self.hold(preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
+        proc.send_signal(signal.SIGHUP)
+        (self.root / "release").touch()
+        _, errors = proc.communicate(timeout=15)
+        self.assertEqual(proc.returncode, 0, errors)
+        self.assertEqual(self.result.read_text().strip(), RESPONSE)
 
 
 if __name__ == "__main__":

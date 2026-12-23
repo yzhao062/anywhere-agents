@@ -9,7 +9,9 @@ Covers:
 """
 from __future__ import annotations
 
+import hashlib
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -17,6 +19,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+import uuid
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch, call, MagicMock
@@ -27,6 +30,8 @@ from unittest.mock import patch, call, MagicMock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _quiet_spawn  # noqa: E402,F401  installs a windowless spawn default on Windows
 from _isolated_cwd import enter_isolated_cwd, leave_isolated_cwd  # noqa: E402
+from test_bootstrap_fetch import Consumer  # noqa: E402
+from test_bootstrap_preflight import SUBPROCESS_TIMEOUT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages" / "pypi"))
@@ -54,6 +59,69 @@ def _make_project(tmp: str) -> Path:
     (repo_scripts / "compose_packs.py").write_text("# stub")
     (repo_scripts / "generate_agent_configs.py").write_text("# stub")
     return project
+
+
+def _offline_env(base: Path) -> dict[str, str]:
+    """An environment with a temporary home and no route to the network."""
+    home = base / "home"
+    home.mkdir(exist_ok=True)
+    env = {
+        key: value for key, value in os.environ.items()
+        if not key.upper().startswith(
+            ("GIT_", "AGENT_", "ANYWHERE_AGENTS_", "CODEX_", "GROK_"))
+    }
+    proxies = ["HTTP_PROXY", "HTTPS_PROXY"]
+    if os.name != "nt":  # Windows names are case-insensitive
+        proxies += ["http_proxy", "https_proxy"]
+    env.update(dict.fromkeys(proxies, "http://127.0.0.1:9"))
+    env.pop("NO_PROXY", None)
+    env.pop("no_proxy", None)
+    env.update(
+        HOME=str(home),
+        USERPROFILE=str(home),
+        APPDATA=str(home / "AppData" / "Roaming"),
+        XDG_CONFIG_HOME=str(home / ".config"),
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_ALLOW_PROTOCOL="file",
+        ANYWHERE_AGENTS_PYTHON=sys.executable,
+        ANYWHERE_AGENTS_CODEX_AUTO_UPDATE="off",
+        ANYWHERE_AGENTS_GROK_AUTO_UPDATE="off",
+        AGENT_MODELS_SYNC="off",
+        PYTHONDONTWRITEBYTECODE="1",
+        PIP_NO_INDEX="1",
+    )
+    return env
+
+
+def _make_offline_project(
+    tmp: str, composer_rc: int
+) -> tuple[Path, Path, dict[str, str]]:
+    """Use the same offline Git origin and isolated home as both fetch suites."""
+    consumer = Consumer(Path(tmp).resolve(), "bash", None)
+    scripts = consumer.upstream / "scripts"
+    (scripts / "compose_packs.py").write_text(f"raise SystemExit({composer_rc})\n", encoding="utf-8")
+    (scripts / "generate_agent_configs.py").write_text(
+        "from pathlib import Path\nPath('.generator_ran').touch()\n", encoding="utf-8")
+    consumer.publish("stub composer and generator")
+    root = consumer.work
+    consumer.git("clone", "-q", consumer.upstream.as_uri(), str(root / ".agent-config/repo"))
+    env = dict(consumer.env, AGENT_CONFIG_UPSTREAM="example/repo", GIT_ALLOW_PROTOCOL="file",
+               PATH=os.environ["PATH"])
+    return root, root / ".generator_ran", env
+
+
+def _shell_run(root: Path, rc: int, compose: str = "failed"):
+    """A stand-in for ``subprocess.run`` that records what a bootstrap would."""
+    def run(cmd, **kwargs):
+        (root / ".agent-config" / "last-run.json").write_text(
+            json.dumps({
+                "run_id": uuid.uuid4().hex,
+                "steps": [{"phase": "compose", "status": compose}],
+            }),
+            encoding="utf-8",
+        )
+        return MagicMock(returncode=rc)
+    return run
 
 
 class TestInvokeComposerWithGenFallback(unittest.TestCase):
@@ -189,13 +257,8 @@ class BootstrapScriptRcPreservationTests(unittest.TestCase):
     bootstrap.ps1 preserves that exact code as the script's own exit code,
     AND still runs the generator script before exiting.
 
-    The tests build a minimal project scaffold:
-    - .agent-config/repo/ initialised as a local git repo so bootstrap.ps1
-      skips the remote clone path.
-    - Stub compose_packs.py (exits with a configurable code).
-    - Stub generate_agent_configs.py (writes a sentinel file when run).
-    - AGENTS.md pre-populated under .agent-config/ so the Invoke-WebRequest
-      path is bypassed via a test-local HTTP-free stub mechanism.
+    The project scaffold comes from ``_make_offline_project``: a cache cloned
+    from an offline origin, a temporary home, and stub composer and generator.
 
     Each test is skipped gracefully when pwsh/powershell is not on PATH.
     """
@@ -208,188 +271,20 @@ class BootstrapScriptRcPreservationTests(unittest.TestCase):
                 return exe
         return None
 
-    def _make_bootstrap_project(
-        self,
-        tmp: str,
-        composer_rc: int,
-    ) -> tuple[Path, Path]:
-        """Set up a minimal project directory for a bootstrap.ps1 test.
-
-        Returns (project_root, generator_sentinel_path) where
-        generator_sentinel_path is the file the stub generator creates when run.
-        """
-        root = Path(tmp)
-
-        # Pre-create .agent-config/AGENTS.md so bootstrap.ps1's
-        # Invoke-WebRequest path does NOT fail with a network call.
-        # We override by pre-writing the file and patching the web request via
-        # a stub AGENTS.md — bootstrap.ps1 overwrites .agent-config/AGENTS.md
-        # with the downloaded copy, but only if it can reach the network.
-        # Instead, we use $env:AGENT_CONFIG_UPSTREAM set to a non-existent
-        # host to make Invoke-WebRequest fail silently.  The script continues
-        # because it does not `-ErrorAction Stop` on the web request, and the
-        # file we pre-write survives as-is (the failed request leaves old content).
-        # Pre-populate the AGENTS.md file before the web request could run:
-        (root / ".agent-config").mkdir(parents=True, exist_ok=True)
-        (root / ".agent-config" / "AGENTS.md").write_text(
-            "# Minimal test AGENTS.md\n", encoding="utf-8"
-        )
-
-        # Initialise .agent-config/repo/ as a local git repo so the
-        # `git -C .agent-config/repo pull --ff-only` path is taken instead
-        # of the network clone path.
-        repo_dir = root / ".agent-config" / "repo"
-        repo_scripts = repo_dir / "scripts"
-        repo_scripts.mkdir(parents=True, exist_ok=True)
-
-        subprocess.run(
-            ["git", "-C", str(repo_dir), "init", "--quiet"],
-            check=True, capture_output=True,
-        )
-        subprocess.run(
-            ["git", "-C", str(repo_dir), "commit", "--allow-empty",
-             "--quiet", "-m", "init"],
-            check=True, capture_output=True,
-            env={**os.environ, "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "t@t",
-                 "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "t@t"},
-        )
-        subprocess.run(
-            ["git", "-C", str(repo_dir), "sparse-checkout", "init", "--cone"],
-            check=True, capture_output=True,
-        )
-
-        # Stub composer: exits with composer_rc.
-        (repo_scripts / "compose_packs.py").write_text(
-            textwrap.dedent(f"""\
-                import sys
-                sys.exit({composer_rc})
-            """),
-            encoding="utf-8",
-        )
-
-        # Stub generator: writes a sentinel file so we can verify it ran.
-        sentinel = root / ".generator_ran"
-        (repo_scripts / "generate_agent_configs.py").write_text(
-            textwrap.dedent(f"""\
-                from pathlib import Path
-                Path({str(sentinel)!r}).write_text("ran", encoding="utf-8")
-            """),
-            encoding="utf-8",
-        )
-
-        return root, sentinel
-
-    def test_ps1_preserves_non1_composer_exit_code(self) -> None:
-        """bootstrap.ps1 exits with the composer's exact rc (7), not 1."""
+    def test_ps1_preserves_composer_exit_and_runs_generator(self) -> None:
         ps = self._find_powershell()
         if ps is None:
             self.skipTest("PowerShell not available on PATH")
-
-        bootstrap_ps1 = ROOT / "bootstrap" / "bootstrap.ps1"
-        if not bootstrap_ps1.exists():
-            self.skipTest(f"bootstrap.ps1 not found at {bootstrap_ps1}")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root, sentinel = self._make_bootstrap_project(tmp, composer_rc=7)
-
-            result = subprocess.run(
-                [
-                    ps, "-NoProfile", "-ExecutionPolicy", "Bypass",
-                    "-File", str(bootstrap_ps1),
-                ],
-                cwd=str(root),
-                capture_output=True,
-                text=True,
-                env={
-                    **os.environ,
-                    # Point to a non-existent upstream so Invoke-WebRequest fails
-                    # fast (and leaves our pre-written AGENTS.md intact).
-                    "AGENT_CONFIG_UPSTREAM": "localhost-invalid/nonexistent",
-                    # Use the current Python so Test-PythonRuns passes.
-                    "ANYWHERE_AGENTS_PYTHON": sys.executable,
-                    # Suppress pip noise.
-                    "PIP_QUIET": "1",
-                },
-                timeout=60,
-            )
-
-            self.assertEqual(
-                result.returncode, 7,
-                f"bootstrap.ps1 must preserve composer rc=7, got {result.returncode}.\n"
-                f"stdout: {result.stdout[:500]}\nstderr: {result.stderr[:500]}",
-            )
-
-    def test_ps1_generator_runs_after_composer_failure(self) -> None:
-        """bootstrap.ps1 runs the generator even when composer exits non-zero."""
-        ps = self._find_powershell()
-        if ps is None:
-            self.skipTest("PowerShell not available on PATH")
-
-        bootstrap_ps1 = ROOT / "bootstrap" / "bootstrap.ps1"
-        if not bootstrap_ps1.exists():
-            self.skipTest(f"bootstrap.ps1 not found at {bootstrap_ps1}")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root, sentinel = self._make_bootstrap_project(tmp, composer_rc=7)
-
-            subprocess.run(
-                [
-                    ps, "-NoProfile", "-ExecutionPolicy", "Bypass",
-                    "-File", str(bootstrap_ps1),
-                ],
-                cwd=str(root),
-                capture_output=True,
-                text=True,
-                env={
-                    **os.environ,
-                    "AGENT_CONFIG_UPSTREAM": "localhost-invalid/nonexistent",
-                    "ANYWHERE_AGENTS_PYTHON": sys.executable,
-                    "PIP_QUIET": "1",
-                },
-                timeout=60,
-            )
-
-            self.assertTrue(
-                sentinel.exists(),
-                f"Generator sentinel file must exist; generator must have run.\n"
-                f"Sentinel path: {sentinel}",
-            )
-
-    def test_ps1_composer_success_exits_0(self) -> None:
-        """bootstrap.ps1 exits 0 when composer succeeds (rc=0)."""
-        ps = self._find_powershell()
-        if ps is None:
-            self.skipTest("PowerShell not available on PATH")
-
-        bootstrap_ps1 = ROOT / "bootstrap" / "bootstrap.ps1"
-        if not bootstrap_ps1.exists():
-            self.skipTest(f"bootstrap.ps1 not found at {bootstrap_ps1}")
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root, _sentinel = self._make_bootstrap_project(tmp, composer_rc=0)
-
-            result = subprocess.run(
-                [
-                    ps, "-NoProfile", "-ExecutionPolicy", "Bypass",
-                    "-File", str(bootstrap_ps1),
-                ],
-                cwd=str(root),
-                capture_output=True,
-                text=True,
-                env={
-                    **os.environ,
-                    "AGENT_CONFIG_UPSTREAM": "localhost-invalid/nonexistent",
-                    "ANYWHERE_AGENTS_PYTHON": sys.executable,
-                    "PIP_QUIET": "1",
-                },
-                timeout=60,
-            )
-
-            self.assertEqual(
-                result.returncode, 0,
-                f"bootstrap.ps1 must exit 0 when composer succeeds.\n"
-                f"stdout: {result.stdout[:500]}\nstderr: {result.stderr[:500]}",
-            )
+        for code in (0, 7):
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp:
+                root, sentinel, env = _make_offline_project(tmp, composer_rc=code)
+                result = subprocess.run(
+                    [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                     str(ROOT / "bootstrap/bootstrap.ps1")],
+                    cwd=root, env=env, capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT,
+                )
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertTrue(sentinel.is_file(), result.stdout + result.stderr)
 
 
 class BootstrapMainFallThroughTests(unittest.TestCase):
@@ -411,7 +306,7 @@ class BootstrapMainFallThroughTests(unittest.TestCase):
         """Gap A: bootstrap.sh rc=1 → reconcile runs → rc=0 (recovery succeeded).
 
         Mock: choose_script returns a fake script name; urllib retrieves OK;
-        subprocess returns rc=1 for bootstrap.sh; main(pack verify --fix --yes)
+        subprocess records a failed composition and returns rc=1; main(pack verify --fix --yes)
         returns 0 (recovery succeeded).  _bootstrap_main must return 0 and log
         a recovery message.
 
@@ -430,7 +325,7 @@ class BootstrapMainFallThroughTests(unittest.TestCase):
             with patch("anywhere_agents.cli.choose_script", return_value=("bootstrap.sh", ["bash"])), \
                  patch("anywhere_agents.cli.bootstrap_url", return_value="http://fake/bootstrap.sh"), \
                  patch("urllib.request.urlretrieve"), \
-                 patch("subprocess.run", return_value=MagicMock(returncode=1)), \
+                 patch("subprocess.run", side_effect=_shell_run(root, 1)), \
                  patch("anywhere_agents.cli.main", return_value=0) as mock_main, \
                  patch("anywhere_agents.cli.log", side_effect=lambda msg: log_lines.append(msg)), \
                  patch("pathlib.Path.cwd", return_value=root):
@@ -465,7 +360,7 @@ class BootstrapMainFallThroughTests(unittest.TestCase):
             with patch("anywhere_agents.cli.choose_script", return_value=("bootstrap.sh", ["bash"])), \
                  patch("anywhere_agents.cli.bootstrap_url", return_value="http://fake/bootstrap.sh"), \
                  patch("urllib.request.urlretrieve"), \
-                 patch("subprocess.run", return_value=MagicMock(returncode=1)), \
+                 patch("subprocess.run", side_effect=_shell_run(root, 1)), \
                  patch("anywhere_agents.cli.main", return_value=2), \
                  patch("anywhere_agents.cli.log", side_effect=lambda msg: log_lines.append(msg)), \
                  patch("pathlib.Path.cwd", return_value=root):
@@ -552,7 +447,7 @@ class BootstrapMainFallThroughTests(unittest.TestCase):
             with patch("anywhere_agents.cli.choose_script", return_value=("bootstrap.sh", ["bash"])), \
                  patch("anywhere_agents.cli.bootstrap_url", return_value="http://fake/bootstrap.sh"), \
                  patch("urllib.request.urlretrieve"), \
-                 patch("subprocess.run", return_value=MagicMock(returncode=7)), \
+                 patch("subprocess.run", side_effect=_shell_run(root, 7)), \
                  patch("anywhere_agents.cli.main", return_value=0), \
                  patch("anywhere_agents.cli.log", side_effect=lambda msg: log_lines.append(msg)), \
                  patch("pathlib.Path.cwd", return_value=root):
@@ -574,6 +469,172 @@ class BootstrapMainFallThroughTests(unittest.TestCase):
             )
 
 
+class BootstrapMainShellFailureTests(unittest.TestCase):
+    """Which shell failures the heal pass may turn into success.
+
+    The real bootstrap script runs through ``_bootstrap_main``; only the
+    download and the heal pass are stand-ins.
+    """
+
+    RUNNER = textwrap.dedent("""\
+        import shutil, sys, urllib.request
+        from pathlib import Path
+        sys.path.insert(0, sys.argv[1])
+        from anywhere_agents import cli
+        source = Path(sys.argv[2])
+        urllib.request.urlretrieve = lambda url, dest: shutil.copyfile(
+            source / Path(dest).name, dest)
+        if "--real-heal" not in sys.argv:
+            cli.main = lambda argv: print("HEAL-PASS") or 0
+        sys.exit(cli._bootstrap_main([]))
+    """)
+
+    def _run(self, root: Path, env: dict[str, str], *options: str):
+        return subprocess.run(
+            [sys.executable, "-c", self.RUNNER,
+             str(ROOT / "packages" / "pypi"), str(ROOT / "bootstrap"), *options],
+            cwd=str(root), env=env, capture_output=True, text=True,
+            timeout=SUBPROCESS_TIMEOUT,
+        )
+
+    def _assert_propagated(self, result, root: Path) -> None:
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertNotIn("HEAL-PASS", result.stdout)
+        self.assertNotIn("recovery succeeded", result.stderr)
+        self.assertEqual(
+            (root / "AGENTS.md").read_text(encoding="utf-8"), "# newer rules\n")
+
+    def test_fetch_failure_is_returned_without_a_heal_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _sentinel, env = _make_offline_project(tmp, composer_rc=0)
+            (root / "AGENTS.md").write_text("# newer rules\n", encoding="utf-8")
+            (root.parent / "upstream").rename(root.parent / "unreachable.git")
+            result = self._run(root, env)
+            self.assertIn("fetch failed: git pull", result.stderr)
+            self._assert_propagated(result, root)
+
+    @unittest.skipIf(os.name == "nt", "the git stand-in is a POSIX script")
+    def test_too_old_git_is_returned_without_a_heal_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _sentinel, env = _make_offline_project(tmp, composer_rc=0)
+            (root / "AGENTS.md").write_text("# newer rules\n", encoding="utf-8")
+            stubs = root.parent / "stubs"
+            stubs.mkdir(exist_ok=True)
+            (stubs / "git").write_text(
+                "#!/bin/sh\necho 'git version 2.20.0'\n", encoding="utf-8")
+            (stubs / "git").chmod(0o755)
+            env["PATH"] = str(stubs) + os.pathsep + env["PATH"]
+            result = self._run(root, env)
+            self.assertIn("too old", result.stderr)
+            self._assert_propagated(result, root)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX signals")
+    def test_killed_bootstrap_returns_shell_signal_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch("urllib.request.urlretrieve"), \
+                 patch("subprocess.run", return_value=MagicMock(returncode=-15)), \
+                 patch("anywhere_agents.cli.main") as heal, \
+                 patch("anywhere_agents.cli._render_banner_report"), \
+                 patch("pathlib.Path.cwd", return_value=root):
+                self.assertEqual(cli._bootstrap_main([]), 143)
+                heal.assert_not_called()
+
+    def test_generator_only_does_not_heal_a_failed_composition(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _, env = _make_offline_project(tmp, composer_rc=7)
+            (root / "agent-config.yaml").write_text("packs: []\n", encoding="utf-8")
+            (root / "AGENTS.md").write_text("# old rules\n", encoding="utf-8")
+            env.pop("PYTHONPATH", None)  # The wheel needs real PyYAML.
+            result = self._run(root, env, "--real-heal")
+            self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+            self.assertIn("was not repaired", result.stderr)
+            self.assertNotIn("recovery succeeded", result.stderr)
+
+    def test_composer_failure_still_reaches_the_heal_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, _sentinel, env = _make_offline_project(tmp, composer_rc=7)
+            result = self._run(root, env)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("HEAL-PASS", result.stdout)
+
+    def test_only_a_composition_failed_by_this_run_is_recoverable(self) -> None:
+        stale = json.dumps({
+            "run_id": "earlier",
+            "steps": [{"phase": "compose", "status": "failed"}],
+        })
+        cases = {
+            "no record from this run": lambda root: (
+                lambda cmd, **kw: MagicMock(returncode=1)),
+            "a later step failed": lambda root: _shell_run(root, 1, compose="ok"),
+        }
+        for label, shell in cases.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / ".agent-config").mkdir()
+                (root / ".agent-config" / "last-run.json").write_text(
+                    stale, encoding="utf-8")
+                (root / "AGENTS.md").write_text("# rules\n", encoding="utf-8")
+                with patch("anywhere_agents.cli.choose_script",
+                           return_value=("bootstrap.sh", ["bash"])), \
+                     patch("urllib.request.urlretrieve"), \
+                     patch("subprocess.run", side_effect=shell(root)), \
+                     patch("anywhere_agents.cli.main") as heal, \
+                     patch("anywhere_agents.cli.log"), \
+                     patch("anywhere_agents.cli._render_banner_report"), \
+                     patch("pathlib.Path.cwd", return_value=root):
+                    rc = cli._bootstrap_main([])
+                self.assertEqual(rc, 1)
+                heal.assert_not_called()
+
+
+class OfflineRepairTests(unittest.TestCase):
+    """A direct ``pack verify --fix`` runs no shell bootstrap and keeps working
+    offline from the project's rule-pack cache."""
+
+    def _fix_offline(self, tmp: str, *, cached: bool):
+        base = Path(tmp).resolve()
+        root = base / "project"
+        config = root / ".agent-config"
+        (config / "repo" / "scripts").mkdir(parents=True)
+        (config / "repo" / "scripts" / "compose_packs.py").write_text(
+            "# stub\n", encoding="utf-8")
+        (config / "AGENTS.md").write_text("# upstream rules\n", encoding="utf-8")
+        if cached:
+            ref = cli._bundled_default_for_name("agent-style")["source"]["ref"]
+            body = b"# cached writing rules\n"
+            entry = config / "rule-packs" / f"agent-style-{ref}.md"
+            entry.parent.mkdir()
+            entry.write_bytes(body)
+            entry.with_name(entry.name + ".sha256").write_text(
+                hashlib.sha256(body).hexdigest(), encoding="utf-8")
+        env = _offline_env(base)
+        env["PYTHONPATH"] = str(ROOT / "packages" / "pypi")
+        result = subprocess.run(
+            [sys.executable, "-m", "anywhere_agents.cli",
+             "pack", "verify", "--fix", "--yes"],
+            cwd=str(root), env=env, capture_output=True, encoding="utf-8",
+            errors="replace", timeout=SUBPROCESS_TIMEOUT,
+        )
+        return root, result
+
+    def test_cached_rule_pack_deploys_offline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, result = self._fix_offline(tmp, cached=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("using cached", result.stderr)
+            self.assertIn(
+                "# cached writing rules",
+                (root / "AGENTS.md").read_text(encoding="utf-8"))
+
+    def test_missing_cache_fails_offline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, result = self._fix_offline(tmp, cached=False)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("nothing to repair", result.stdout)
+            self.assertFalse((root / "AGENTS.md").exists())
+
+
 class BootstrapMainBannerRenderTests(unittest.TestCase):
     """The wheel re-renders the session banner report after its heal pass.
 
@@ -589,7 +650,7 @@ class BootstrapMainBannerRenderTests(unittest.TestCase):
         with patch("anywhere_agents.cli.choose_script", return_value=("bootstrap.sh", ["bash"])), \
              patch("anywhere_agents.cli.bootstrap_url", return_value="http://fake/bootstrap.sh"), \
              patch("urllib.request.urlretrieve"), \
-             patch("subprocess.run", return_value=MagicMock(returncode=bootstrap_rc)), \
+             patch("subprocess.run", side_effect=_shell_run(root, bootstrap_rc)), \
              patch("anywhere_agents.cli.main", return_value=fix_rc), \
              patch("anywhere_agents.cli.log"), \
              patch("anywhere_agents.cli._render_banner_report",

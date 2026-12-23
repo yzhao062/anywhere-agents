@@ -302,6 +302,26 @@ class _FetchContract:
         self.assert_fetch_failed(consumer, result, "git clone", 128)
         self.assert_nothing_deployed(consumer)
 
+    def test_refused_settings_merge_records_only_the_affected_phase(self) -> None:
+        for shared, failed, rc in ((".claude", "project_files", 1), ("user", "user_files", 0)):
+            with self.subTest(failed=failed):
+                consumer = self.consumer()
+                shutil.copy2(ROOT / "scripts" / "merge_settings.py", consumer.upstream / "scripts")
+                _write(consumer.upstream / shared / "settings.json", '{"permissions": {}}')
+                consumer.publish("v2")
+                root = consumer.home if shared == "user" else consumer.work
+                target = root / ".claude" / "settings.json"
+                _write(target, "{")
+                result = consumer.run()
+                self.assertEqual(result.returncode, rc, result.stdout + result.stderr)
+                self.assertEqual(target.read_text(), "{")
+                ledger = consumer.ledger()
+                self.assertIs(ledger["completed"], False)
+                steps = {step["phase"]: step["status"] for step in ledger["steps"]}
+                for phase in ("project_files", "user_files"):
+                    self.assertEqual(steps[phase], "failed" if phase == failed else "ok")
+                self.assertIn(failed, consumer.read(".agent-config/banner.txt"))
+
     def test_warm_failure_keeps_the_last_usable_config(self) -> None:
         # The same two failures against a cache that a good run filled.
         consumer = self.consumer()
@@ -375,6 +395,8 @@ class _FetchContract:
             for result in [consumer.finish(process) for process in running]:
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(consumer.read(".agent-config/AGENTS.md"), f"rules {version}\n")
+            self.assertEqual(consumer.read(".agent-config/upstream"), "example/repo")
+            self.assertIs(consumer.ledger()["completed"], True)
             repo = consumer.work / ".agent-config" / "repo"
             self.assertEqual(consumer.git("status", "--porcelain", cwd=repo), "")
             self.assertEqual(consumer.leftovers(), [])
@@ -386,6 +408,7 @@ class _FetchContract:
         _write(consumer.stubs / "sleep", "#!/bin/sh\nexit 0\n", executable=True)
         result = consumer.run(SKIP_WAIT="1")
         self.assertEqual(lock.read_text(), "other session")
+        self.assertFalse((lock.parent / "upstream").exists())
         lock.unlink()
         self.assert_fetch_failed(consumer, result, "fetch.lock")
         self.assert_nothing_deployed(consumer)
@@ -444,18 +467,63 @@ class _FetchContract:
 
 @unittest.skipIf(not preflight.BASH, "bash not available")
 class BashFetchTests(_FetchContract, unittest.TestCase):
+    def test_no_python_for_project_merge_leaves_existing_settings_intact(self) -> None:
+        consumer = self.consumer()
+        shutil.copy2(ROOT / "scripts" / "merge_settings.py", consumer.upstream / "scripts")
+        _write(consumer.upstream / ".claude" / "settings.json", '{"permissions": {}}')
+        consumer.publish("v2")
+        _write(consumer.work / ".claude" / "settings.json", '{"local": true}')
+        _write(consumer.work / "agent-config.yaml", "packs: []\n")
+        result = consumer.run(ANYWHERE_AGENTS_PYTHON="", PATH=preflight._stripped_env(consumer.stubs)["PATH"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("no Python to merge .claude/settings.json", result.stderr)
+        self.assertEqual(consumer.read(".claude/settings.json"), '{"local": true}')
+        ledger = consumer.ledger()
+        self.assertIs(ledger["completed"], False)
+        steps = {step["phase"]: step["status"] for step in ledger["steps"]}
+        self.assertEqual(steps["project_files"], "failed")
+        self.assertEqual(steps["user_files"], "ok")
+
     def test_only_a_dead_bash_owner_can_be_reclaimed(self) -> None:
         consumer = self.consumer()
         lock = consumer.work / ".agent-config" / "fetch.lock"
-        owner = lock / f"bash-{os.getpid()}"
-        owner.mkdir(parents=True)
+        _write(consumer.stubs / "sleep", "#!/bin/sh\nexit 0\n", executable=True)
+        # Git Bash uses MSYS process IDs, which can differ from Win32 PIDs.
+        with subprocess.Popen([preflight.BASH, "-c", 'echo "$$"; read -r done'],
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                              env=consumer.env) as proc:
+            try:
+                pid = int(proc.stdout.readline())
+                owner = lock / f"bash-{pid}"
+                owner.mkdir(parents=True)
+                result = consumer.run()
+                self.assertEqual(result.returncode, 1)
+                self.assertTrue(owner.is_dir())
+                self.assertIsNone(proc.poll())
+            finally:
+                proc.communicate("\n", timeout=preflight.SUBPROCESS_TIMEOUT)
+        self.assert_fetched(consumer, consumer.run())
+
+    def test_mkdir_success_without_creating_the_lock_does_not_claim_it(self) -> None:
+        consumer = self.consumer()
+        lock = consumer.work / ".agent-config" / "fetch.lock"
+        lock.mkdir(parents=True)
+        # Reproduce Ubuntu 26.04 mkdir returning zero to a losing contender.
+        _write(consumer.stubs / "mkdir",
+               '#!/bin/sh\ncase "$*" in *fetch.lock) exit 0 ;; esac\nexec /bin/mkdir "$@"\n',
+               executable=True)
         _write(consumer.stubs / "sleep", "#!/bin/sh\nexit 0\n", executable=True)
         result = consumer.run()
-        self.assertEqual(result.returncode, 1)
-        self.assertTrue(owner.is_dir())
-        with subprocess.Popen([preflight.BASH, "-c", "exit 0"]) as proc:
-            proc.wait()
-            owner.rename(lock / f"bash-{proc.pid}")
+        lock.rmdir()
+        self.assert_fetch_failed(consumer, result, "fetch.lock")
+        self.assert_nothing_deployed(consumer)
+
+    def test_mkdir_with_verbose_output_disabled_can_still_lock(self) -> None:
+        consumer = self.consumer()
+        _write(consumer.stubs / "mkdir",
+               '#!/bin/sh\n[ "$1" = -v ] && shift\nexec /bin/mkdir "$@"\n',
+               executable=True)
+        _write(consumer.stubs / "sleep", "#!/bin/sh\nexit 0\n", executable=True)
         self.assert_fetched(consumer, consumer.run())
 
 

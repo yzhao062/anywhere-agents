@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BASH = shutil.which("bash")
-SKILLS = ("implement-review", "my-router", "ci-mockup-figure", "readme-polish")
+SKILLS = ("implement-review", "my-router", "ci-mockup-figure", "readme-polish", "prun")
 INSTALL = r"""
 mkdir -p agents .agent-config .claude/commands .agents/skills "$HOME/.claude/hooks"
 touch AGENTS.md .agent-config/AGENTS.md .agent-config/bootstrap.sh
@@ -114,6 +114,35 @@ class SmokeProbes(unittest.TestCase):
                     result = self.probe(remote, claude, codex)
                     self.assertIn(f"Summary: Claude={c} Codex={x}", result.stdout, result.stderr)
                     self.assertEqual(result.returncode, int("FAIL" in (c, x)))
+
+    def test_workflow_probes(self):
+        import yaml
+
+        scripts = self.repo / "scripts"
+        scripts.mkdir()
+        shutil.copy(ROOT / "scripts/remote-smoke.sh", scripts)
+        (scripts / "agent_models.py").write_text("print('status=ok')\n")
+        cli = self.bin / "claude"
+        cli.write_text(CLI)
+        cli.chmod(0o755)
+        jobs = yaml.safe_load((ROOT / ".github/workflows/real-agent-smoke.yml").read_text())["jobs"]
+        for job, filename, good, bad in [
+            ("codex-config-smoke", "codex-config-response.txt", "`implement-review`.", "missing implement-review"),
+            ("codex-smoke", "codex-response.txt", "implement-review, `my-router`.", "implement-review, my-router-old"),
+            ("claude-smoke", None, "formatted", "prose"),
+            ("claude-smoke", None, "ok", "substring"),
+        ]:
+            for response in (good, bad):
+                with self.subTest(job=job, response=response):
+                    if filename:
+                        (self.repo / filename).write_text(response)
+                    result = subprocess.run(
+                        [BASH, "-c", jobs[job]["steps"][-1]["run"]], cwd=self.repo,
+                        env=dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
+                                 CLAUDE_TEST=response, ROSTER=" ".join(SKILLS[:2])),
+                        capture_output=True, text=True,
+                    )
+                    self.assertEqual(result.returncode, int(response == bad), result.stderr + result.stdout)
 
     def test_broken_native_link(self):
         result = self.probe(True, "", "", broken=True)

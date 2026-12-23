@@ -10,6 +10,7 @@
 "use strict";
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const https = require("https");
 const { spawnSync } = require("child_process");
@@ -135,10 +136,20 @@ async function main(argv) {
     log(`Interpreter not found or failed to start: ${result.error.message}`);
     return 2;
   }
-  if (result.status !== 0) {
+  if (result.status !== null && result.status !== 0) {
     log(`Bootstrap exited with code ${result.status}`);
   }
-  return result.status ?? 0;
+  return exitCode(result);
+}
+
+// A child ended by a signal has a null status; report it as 128 + the signal
+// number, the shell convention, so it never reads as success.
+function exitCode(result) {
+  if (result.signal) {
+    log(`Child process terminated by signal ${result.signal}`);
+    return 128 + (os.constants.signals[result.signal] ?? 0);
+  }
+  return result.status ?? 1;
 }
 
 /**
@@ -160,7 +171,10 @@ function delegateToPython(argv) {
     if (result.error && result.error.code === "ENOENT") {
       continue;
     }
-    return result.status ?? 0;
+    if (result.error) {
+      log(`Failed to run ${cmd}: ${result.error.message}`);
+    }
+    return exitCode(result);
   }
   log(`'${argv[0]}' requires the Python-side anywhere-agents CLI.`);
   log("Install with: pipx install anywhere-agents (recommended) or pip install anywhere-agents");

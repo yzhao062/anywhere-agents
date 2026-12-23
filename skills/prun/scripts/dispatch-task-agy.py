@@ -24,8 +24,9 @@ every unit that runs a command. ``PRUN_AGY_SANDBOX`` controls whether the
 flag is added; it does not disable a sandbox enabled in Agy's own settings
 (``enableTerminalSandbox``). On ``PRUN_STALL_THRESHOLD`` seconds without
 stdout or stderr output (default 600), the dispatcher terminates the Agy
-process it launched and that process's descendants and exits 124. This
-dispatcher never scans for or terminates other agent processes.
+process it launched and that process's descendants and exits 124. On POSIX,
+SIGTERM or SIGHUP gets the same cleanup and exits 128 plus the signal number.
+This dispatcher never scans for or terminates other agent processes.
 """
 from __future__ import annotations
 
@@ -883,6 +884,27 @@ def _pid_alive(pid: int) -> bool:
         return False
 
 
+def catch_stop_signals() -> list[int]:
+    """Record SIGTERM and SIGHUP on POSIX instead of dying on them.
+
+    Sent to a dispatcher alone, either would end it before any cleanup and
+    leave its worker free to keep writing. The handler only records the signal
+    and the poll loop acts on it, so a repeat cannot cut the cleanup short.
+    A signal already ignored, as under nohup, stays ignored.
+    """
+    received: list[int] = []
+    if os.name != "nt":
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            if signal.getsignal(signum) != signal.SIG_IGN:
+                signal.signal(signum, lambda number, _frame: received.append(number))
+    return received
+
+
+def stop_outcome(received: list[int]) -> tuple[int, str]:
+    """Exit code and failure reason for a dispatcher that was told to stop."""
+    return 128 + received[0], f"dispatcher received {signal.Signals(received[0]).name}"
+
+
 class StreamTracker:
     """Thread-safe tracker for streaming liveness."""
 
@@ -1441,6 +1463,7 @@ def main(argv: list[str] | None = None) -> int:
         (state_dir / "env-withheld").write_text(
             "\n".join(dropped_env) + "\n", encoding="utf-8"
         )
+    stop_signals = catch_stop_signals()
     try:
         process = subprocess.Popen(
             command,
@@ -1492,6 +1515,9 @@ def main(argv: list[str] | None = None) -> int:
         stderr_thread.start()
         stdin_thread.start()
         while process.poll() is None:
+            if stop_signals:
+                terminate_process_tree(process)
+                break
             if time.monotonic() - tracker.last_activity() >= stall_threshold:
                 reaped_reason = f"reaped after {stall_threshold}s without tail growth"
                 terminate_process_tree(
@@ -1521,6 +1547,17 @@ def main(argv: list[str] | None = None) -> int:
         (state_dir / "conversation-id").write_text(
             f"{conversation_id}\n", encoding="utf-8"
         )
+
+    if stop_signals:
+        # A hangup can take stderr with it, so record the failure before
+        # anything prints.
+        code, reason = stop_outcome(stop_signals)
+        publish_fallback(
+            result_path, args.unit_id, reason, tail_path, stderr_path, nonce
+        )
+        finish(code)
+        print(f"dispatch-task-agy: {reason}", file=sys.stderr)
+        return code
 
     record_effective_model(state_dir, log_path, model, effort)
 
@@ -1605,10 +1642,14 @@ def main(argv: list[str] | None = None) -> int:
         publish_fallback(
             result_path, args.unit_id, reason, tail_path, stderr_path, nonce
         )
+    if stop_signals:  # one can also arrive while the outcome is being settled
+        exit_code, reason = stop_outcome(stop_signals)
+    finish(exit_code)
+    if exit_code:
         print(f"dispatch-task-agy: {reason}", file=sys.stderr)
     echo_tail(tail_path)
     echo_tail(stderr_path)
-    return finish(exit_code)
+    return exit_code
 
 
 if __name__ == "__main__":

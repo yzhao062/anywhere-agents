@@ -10,6 +10,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -184,6 +185,8 @@ if stream_seconds > 0:
     while time.monotonic() < deadline:
         print(json.dumps({"event": "step_update", "step": "working"}), flush=True)
         time.sleep(0.2)
+if os.environ.get("MOCK_AGY_SIGNAL_PARENT"):
+    os.kill(os.getppid(), int(os.environ["MOCK_AGY_SIGNAL_PARENT"]))
 if os.environ.get("MOCK_AGY_NO_RESULT") != "1":
     response = os.environ.get(
         "MOCK_AGY_RESPONSE",
@@ -860,14 +863,14 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
         wrapper.chmod(0o755)
         return wrapper
 
-    def _run(
+    def _invocation(
         self,
         result_path: Path | None = None,
         mode: str | None = "plan",
         extra_env: dict[str, str] | None = None,
         extra_args: list[str] | None = None,
         own_cwd: bool = False,
-    ) -> tuple[subprocess.CompletedProcess[str], Path]:
+    ) -> tuple[list[str], dict[str, str], Path]:
         target = result_path or (self.root / "unit-result.md")
         env = os.environ.copy()
         # The default-argv assertions must not inherit an operator's opt-in,
@@ -919,6 +922,10 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
             argv += ["--mode", mode]
         if extra_args:
             argv += extra_args
+        return argv, env, target
+
+    def _run(self, **options) -> tuple[subprocess.CompletedProcess[str], Path]:
+        argv, env, target = self._invocation(**options)
         result = subprocess.run(
             argv,
             cwd=self.root,
@@ -2062,6 +2069,61 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
             return True
         except OSError:
             return False
+
+    @unittest.skipIf(os.name == "nt", "POSIX signals")
+    def test_a_stop_signal_to_the_dispatcher_alone_ends_the_worker_tree(self) -> None:
+        for signum, hung_up in ((signal.SIGTERM, False), (signal.SIGHUP, True)):
+            with self.subTest(signum.name):
+                self.log = self.root / f"log-{signum.name}"
+                argv, env, target = self._invocation(
+                    result_path=self.root / f"{signum.name}.md",
+                    extra_env={"MOCK_AGY_STALL": "after_init", "MOCK_AGY_SPAWN_CHILD": "1"},
+                )
+                with subprocess.Popen(
+                    argv, cwd=self.root, env=env, text=True,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    preexec_fn=lambda sig=signum: signal.signal(sig, signal.SIG_DFL),
+                ) as proc:
+                    try:
+                        state = Path(proc.stdout.readline().strip().split(" ", 1)[1])
+                        tail = state / "tail"
+                        deadline = time.monotonic() + 10
+                        while not (tail.is_file() and b"conversation_id" in tail.read_bytes()):
+                            self.assertLess(time.monotonic(), deadline, "worker never became ready")
+                            time.sleep(0.02)
+                        if hung_up:
+                            proc.stderr.close()  # a hangup can take the caller's pipe with it
+                        proc.send_signal(signum)
+                        proc.wait(timeout=15)
+                        # A killed grandchild lingers until init reaps it.
+                        deadline = time.monotonic() + 5
+                        for name in ("pid.txt", "child.pid"):
+                            while self._pid_alive(name) and time.monotonic() < deadline:
+                                time.sleep(0.02)
+                            self.assertFalse(self._pid_alive(name), f"{name} outlived the dispatcher")
+                    finally:
+                        proc.kill()
+                        for name in ("pid.txt", "child.pid"):
+                            if (self.log / name).is_file() and self._pid_alive(name):
+                                os.kill(int((self.log / name).read_text()), signal.SIGKILL)
+                    code = 128 + signum
+                    if hung_up:
+                        self.assertNotEqual(proc.returncode, 0)
+                    else:
+                        self.assertEqual(proc.returncode, code, proc.stderr.read())
+                self.assertEqual((state / "dispatch-exit").read_text(), f"{code}\n")
+                self.assertIn(signum.name, target.read_text(encoding="utf-8").splitlines()[1])
+                self.assertEqual(
+                    (state / "conversation-id").read_text().strip(), "conv-fixed-0001"
+                )
+
+    @unittest.skipIf(os.name == "nt", "POSIX signals")
+    def test_a_stop_signal_outranks_a_worker_that_succeeded(self) -> None:
+        result, target = self._run(
+            extra_env={"MOCK_AGY_SIGNAL_PARENT": str(int(signal.SIGTERM))}
+        )
+        self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
+        self.assertRegex(target.read_text(encoding="utf-8").splitlines()[0], r"\(FALLBACK, ")
 
     @unittest.skipIf(os.name == "nt", "POSIX process-tree reaper")
     def test_an_idle_unit_is_reaped_with_its_children_and_gets_a_fallback(self) -> None:

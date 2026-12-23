@@ -112,7 +112,7 @@ fi
 set -euo pipefail
 
 # --- Configurable ------------------------------------------------------------
-EXPECTED_SKILLS=(implement-review my-router ci-mockup-figure readme-polish)
+EXPECTED_SKILLS=(implement-review my-router ci-mockup-figure readme-polish prun)
 CONFIG_PROMPT='Without running any command or reading any file: according to your project instructions (CLAUDE.md or AGENTS.md), /vet is an alias of which skill? Reply with the directory name of that skill only.'
 CONFIG_EXPECT='implement-review'
 ROSTER_PROMPT='List the skills installed in this project, meaning the directories under .claude/skills/ that contain a SKILL.md. Reply with the directory names only, comma-separated, no other text.'

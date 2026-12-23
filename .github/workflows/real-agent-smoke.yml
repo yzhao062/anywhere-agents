@@ -54,6 +54,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           set -euo pipefail
+          source scripts/remote-smoke.sh
           EXPECTED_SKILLS=()
           for d in skills/*/; do
             [ -f "$d/SKILL.md" ] || continue
@@ -104,7 +105,7 @@ jobs:
             echo "::group::claude config probe response"
             echo "$RESP"
             echo "::endgroup::"
-            if ! grep -q "implement-review" <<<"$RESP"; then
+            if [ "$(normalize_skill_names <<<"$RESP")" != implement-review ]; then
               echo "::error::Claude did not answer implement-review from CLAUDE.md (is the file loaded?)"
               exit 1
             fi
@@ -117,9 +118,10 @@ jobs:
           echo "::group::claude roster response"
           echo "$RESP"
           echo "::endgroup::"
+          NAMES=$(tr ',' '\n' <<<"$RESP" | normalize_skill_names)
           MISSING=()
           for skill in "${EXPECTED_SKILLS[@]}"; do
-            if ! grep -q "$skill" <<<"$RESP"; then
+            if ! grep -Fxq -- "$skill" <<<"$NAMES"; then
               MISSING+=("$skill")
             fi
           done
@@ -155,6 +157,7 @@ jobs:
       - name: Verify Codex answered the config probe from AGENTS.md
         run: |
           set -euo pipefail
+          source scripts/remote-smoke.sh
           if ! grep -q 'is the alias for `implement-review`' AGENTS.md; then
             echo "SKIP: AGENTS.md does not state the vet alias; config probe skipped"
             exit 0
@@ -163,7 +166,7 @@ jobs:
           echo "::group::codex config probe response"
           echo "$RESP"
           echo "::endgroup::"
-          if ! grep -q "implement-review" <<<"$RESP"; then
+          if [ "$(normalize_skill_names <<<"$RESP")" != implement-review ]; then
             echo "::error::Codex did not answer implement-review from AGENTS.md (is the file loaded?)"
             exit 1
           fi
@@ -188,6 +191,7 @@ jobs:
       - name: Verify Codex response mentions the shipped skill roster
         run: |
           set -euo pipefail
+          source scripts/remote-smoke.sh
           EXPECTED_SKILLS=()
           for d in skills/*/; do
             [ -f "$d/SKILL.md" ] || continue
@@ -201,9 +205,10 @@ jobs:
           echo "::group::codex roster response"
           echo "$RESP"
           echo "::endgroup::"
+          NAMES=$(tr ',' '\n' <<<"$RESP" | normalize_skill_names)
           MISSING=()
           for skill in "${EXPECTED_SKILLS[@]}"; do
-            if ! grep -q "$skill" <<<"$RESP"; then
+            if ! grep -Fxq -- "$skill" <<<"$NAMES"; then
               MISSING+=("$skill")
             fi
           done
