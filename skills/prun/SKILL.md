@@ -108,10 +108,13 @@ The primary checks every result and diff. Never treat an available tool as conse
 
 ## Concurrency
 
-Before large batches run `scripts/agent-quota.py` from the shared source or
-`.agent-config/repo/scripts/agent-quota.py` in a consumer. Read percentages as
-remaining. Size batches to available memory, runtime limits and the work the primary can
-verify. Queue excess work. Do not invent a fixed cap.
+Before large batches, run `scripts/agent-quota.py` in a source repo or
+`.agent-config/repo/scripts/agent-quota.py` in a consumer. Read the age and reset
+time alongside the remaining percentage. If Agy or Grok is refreshing or at least 5m
+old, recheck once after setup. The Claude row compares the status line
+and VibeSignal samples unless `CLAUDE_RL_CACHE` pins a file. Size batches to
+available memory, runtime limits and the work the primary can verify. Queue excess
+work. Do not invent a fixed cap.
 
 ## Workspaces and revisions
 

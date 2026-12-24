@@ -1,4 +1,4 @@
-"""The forced refresh path of the shared Agy quota readout.
+"""Claude cache selection and the forced refresh path of the shared Agy readout.
 
 `agent-quota.py` keeps a five-minute TTL on both the snapshot and the last
 attempt, which is right for a statusline that renders on every turn. A prun
@@ -17,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,6 +58,67 @@ def load_quota_module():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class ClaudeCacheTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.status = home / ".claude" / "rate-limits-cache.json"
+        self.signal = home / ".vibesignal" / "claude-quota.json"
+        env = mock.patch.dict(os.environ, {
+            "HOME": str(home), "USERPROFILE": str(home),
+            "CLAUDE_RL_CACHE": "", "VIBECODING_SIGNAL_DIR": "",
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        clock = mock.patch("time.time", return_value=100000)
+        clock.start()
+        self.addCleanup(clock.stop)
+
+    def write(self, path, ts, used, **extra):
+        path.parent.mkdir(exist_ok=True)
+        limits = {"seven_day": {"used_percentage": used, "resets_at": 120000}}
+        limits.update(extra)
+        path.write_text(json.dumps({"ts": ts, "rate_limits": limits}), encoding="utf-8")
+
+    def test_newer_signal_wins_as_one_snapshot_even_if_status_file_written_last(self):
+        self.write(self.signal, 99880, 11)
+        self.write(self.status, 13600, 6, five_hour={"used_percentage": 50})
+        row = load_quota_module().claude_row()
+        self.assertIn("7d 89% left", row)
+        self.assertIn("[2m ago]", row)
+        self.assertIn("VibeSignal", row)
+        self.assertNotIn("5h ", row)
+
+    def test_newer_status_and_tie_keep_status(self):
+        self.write(self.status, 99930, 20)
+        for ts in (99000, 99930):
+            self.write(self.signal, ts, 10)
+            self.assertIn("7d 80% left", load_quota_module().claude_row())
+
+    def test_signal_only_custom_directory_and_explicit_status_override(self):
+        custom = self.signal.parent.with_name("custom") / self.signal.name
+        self.write(custom, 99990, 0)
+        os.environ["VIBECODING_SIGNAL_DIR"] = str(custom.parent)
+        self.assertIn("7d 100% left", load_quota_module().claude_row())
+        self.write(self.status, 99900, 20)
+        os.environ["CLAUDE_RL_CACHE"] = str(self.status)
+        self.assertIn("7d 80% left", load_quota_module().claude_row())
+
+    def test_bad_or_expired_snapshot_cannot_hide_usable_data(self):
+        for good, bad in ((self.signal, self.status), (self.status, self.signal)):
+            self.write(good, 99900, 20)
+            bad.parent.mkdir(exist_ok=True)
+            for text in ("{", "null", '{"ts":99999,"rate_limits":{}}'):
+                bad.write_text(text, encoding="utf-8")
+                self.assertIn("7d 80% left", load_quota_module().claude_row())
+            for ts, used in ((110000, 1), (99999, -1), (99999, 101), (99999, True)):
+                self.write(bad, ts, used)
+                self.assertIn("7d 80% left", load_quota_module().claude_row())
+            self.write(bad, 99999, 10, seven_day={"used_percentage": 1, "resets_at": 99999})
+            self.assertIn("7d 80% left", load_quota_module().claude_row())
 
 
 class ForcedRefreshTests(unittest.TestCase):

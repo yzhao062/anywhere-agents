@@ -16,10 +16,12 @@ When `IMPLEMENT_REVIEW_ORCHESTRATOR=grok`, `dispatch-grok.py` refuses self-revie
 The child command is:
 
 ```text
-<grok-bin> --prompt-file <state-dir>/prompt-relay --cwd <state-dir>/staged-snapshot --always-approve --output-format streaming-json --no-auto-update -m <model> --effort <effort>
+<grok-bin> --prompt-file <state-dir>/prompt-relay --cwd <state-dir>/staged-snapshot --always-approve --output-format streaming-json --no-auto-update --disable-web-search -m <model> --effort <effort>
 ```
 
 `<grok-bin>` is resolved in order from `GROK_BIN`, `PATH`, and `<GROK_HOME or ~/.grok>/bin/grok`. When no binary is found, the dispatcher exits `127`.
+
+Grok reviews the staged snapshot and supplied evidence. `--disable-web-search` removes both web search and URL fetching. The coordinator includes verified external material in the prompt and checks gaps the reviewer flags. Because the flag leaves shell access unchanged, the relay also tells Grok to avoid shell downloads.
 
 ## Child Environment Isolation
 

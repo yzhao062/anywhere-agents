@@ -365,6 +365,7 @@ class DispatchTaskGrokTests(unittest.TestCase):
         # Verify CLI invocation and environment
         recorded_args = json.loads((self.log_dir / "args.json").read_text(encoding="utf-8"))
         self.assertIn("--always-approve", recorded_args)
+        self.assertNotIn("--disable-web-search", recorded_args)
         self.assertIn("--no-auto-update", recorded_args)
         self.assertEqual(
             recorded_args[recorded_args.index("--output-format") + 1],

@@ -47,6 +47,8 @@ cc 5h82% (3h4m) 7d38% (2d17h) | gpt 7d75% (6d3h) @now | agy 5h100% (4h59m) 7d100
 
 Agy quota is cached from its zero-turn `/usage` metadata command. `agy` is the Gemini pool used by the default Agy reviewer and worker. A bounded background helper refreshes it at most once per five minutes, so rendering the status line does not wait on a network request. Run `agent-quota.py` for the expanded view, which also shows Agy's separate Claude/GPT pool.
 
+For Claude, the expanded view reads the newest usable sample from `~/.claude/rate-limits-cache.json` or the optional VibeSignal cache at `~/.vibesignal/claude-quota.json`. It compares sample timestamps and keeps the status line on a tie. Set `VIBECODING_SIGNAL_DIR` for a custom VibeSignal directory or `CLAUDE_RL_CACHE` to read just one file. This check makes no Claude request. Brackets show the age of the sample.
+
 ## Quick Install
 
 === "PyPI"

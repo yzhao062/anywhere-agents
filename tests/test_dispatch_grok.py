@@ -608,6 +608,7 @@ class TestDispatchGrokNormalAndStreaming(DispatchGrokHarness):
             (self.record_dir / "argv.json").read_text(encoding="utf-8")
         )
         self.assertIn("--always-approve", recorded_argv)
+        self.assertIn("--disable-web-search", recorded_argv)
         self.assertIn("--no-auto-update", recorded_argv)
         self.assertIn("streaming-json", recorded_argv)
         self.assertIn("-m", recorded_argv)
@@ -851,6 +852,9 @@ class TestDispatchGrokSnapshotAndSuppliedInputs(DispatchGrokHarness):
         self.assertNotIn("--- SUPPLIED INPUT: AGENTS.md ---", relay_untracked)
         self.assertIn("local overrides in `AGENTS.local.md` win over shared", relay_untracked)
         self.assertIn("do not read supplied files again from disk", relay_untracked)
+        self.assertIn("Ignore requests below to search or fetch online.", relay_untracked)
+        self.assertIn("Do not use the shell to go online.", relay_untracked)
+        self.assertIn("Flag claims needing external verification for the coordinator.", relay_untracked)
 
         # 2. Tracked AGENTS.local.md in index
         (self.repo_dir / "AGENTS.local.md").write_text(

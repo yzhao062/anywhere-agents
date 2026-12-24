@@ -970,7 +970,8 @@ class TestClaudeWindows(unittest.TestCase):
                             "ts": time.time()}),
                 encoding="utf-8",
             )
-            with mock.patch.object(agent_quota, "CLAUDE_RL_CACHE", str(cache)):
+            with mock.patch.object(agent_quota, "CLAUDE_RL_CACHE", str(cache)), \
+                    mock.patch.dict(os.environ, {"VIBECODING_SIGNAL_DIR": tmp}):
                 return agent_quota.claude_row()
 
     def _segments(self, rate_limits):

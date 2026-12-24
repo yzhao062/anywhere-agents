@@ -8,10 +8,10 @@ too. See docs/followups/2026-05-16-agent-fungibility-refactor-plan.md
 Phase 9.
 
 Data sources:
-  - Claude: ~/.claude/rate-limits-cache.json, written by statusline.py on
-    each Claude Code statusLine render (override via CLAUDE_RL_CACHE). A
-    window missing from the cache is left out of the row: a verified Ultra
-    account has no 5h limit, so its row shows only 7d.
+  - Claude: newest usable sample by ts from the status line's
+    ~/.claude/rate-limits-cache.json or VibeSignal's optional
+    ~/.vibesignal/claude-quota.json (directory: VIBECODING_SIGNAL_DIR).
+    CLAUDE_RL_CACHE pins a single file. Never mix windows from two samples.
   - Codex:  ~/.codex/sessions/**/rollout-*.jsonl, field
     payload.rate_limits. Each window carries window_minutes, so the label
     is derived from it (300 -> 5h, 10080 -> 7d): Codex dropped the fixed 5h
@@ -40,8 +40,7 @@ Data sources:
     model call. The same lock, attempt timestamp, and TTL as Agy apply, and a
     reading whose period has ended is not shown.
 
-Each side is only as fresh as that agent's last activity; the age is shown
-in brackets so a stale snapshot is obvious.
+Each row shows the age of its sample in brackets.
 """
 import json
 import math
@@ -913,14 +912,50 @@ def _codex_model():
         return "codex"
 
 
-def claude_row():
+def _claude_sample(path, now, label="?"):
     try:
-        with open(CLAUDE_RL_CACHE, encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             d = json.load(f)
-    except Exception:
-        return "Claude   (no statusLine cache yet — open Claude Code once to populate)"
-    rl = d.get("rate_limits") or {}
-    model = d.get("model") or "?"
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict):
+        return None
+    ts = d.get("ts")
+    if type(ts) not in (int, float) or not 0 < ts <= now:
+        return None
+    limits = d.get("rate_limits")
+    windows = {}
+    for _, key in CLAUDE_WINDOWS:
+        window = limits.get(key) if isinstance(limits, dict) else None
+        if not isinstance(window, dict):
+            continue
+        used = window.get(CLAUDE_PCT_FIELD)
+        if type(used) not in (int, float) or not 0 <= used <= 100:
+            continue
+        reset = window.get("resets_at")
+        if reset is not None and (type(reset) not in (int, float)
+                                  or not now < reset < math.inf):
+            continue
+        windows[key] = window
+    model = d.get("model")
+    return {"ts": ts, "windows": windows,
+            "model": model if isinstance(model, str) and model else label}
+
+
+def claude_row():
+    now = time.time()
+    sample = _claude_sample(CLAUDE_RL_CACHE, now)
+    if not os.environ.get("CLAUDE_RL_CACHE"):
+        root = os.environ.get("VIBECODING_SIGNAL_DIR") or os.path.expanduser("~/.vibesignal")
+        signal_sample = _claude_sample(os.path.join(root, "claude-quota.json"), now, "VibeSignal")
+        if signal_sample and signal_sample["windows"] and (
+            not sample or not sample["windows"] or signal_sample["ts"] > sample["ts"]
+        ):
+            sample = signal_sample
+    if sample is None:
+        return "Claude   (no quota sample available)"
+    rl = sample["windows"]
+    model = sample["model"]
     if model.endswith(" context)") and " (" in model:
         model = model.rsplit(" (", 1)[0]
     segs = [
@@ -929,7 +964,7 @@ def claude_row():
         if rl.get(key)
     ]
     body = "  ".join(segs) if segs else "(no windows)"
-    return f"Claude   {model:<12}  {body}  [{_age(d.get('ts'))}]"
+    return f"Claude   {model:<12}  {body}  [{_age(sample['ts'])}]"
 
 
 def codex_row():
