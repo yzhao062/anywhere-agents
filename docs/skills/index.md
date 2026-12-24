@@ -1,6 +1,6 @@
 # Skills
 
-`anywhere-agents` ships eight skills. Each is a self-contained capability with its own `SKILL.md` definition. The router (`my-router`) dispatches automatically for routing-table matches. It considers `prun` for independent work within a task.
+`anywhere-agents` ships eight skills. Each is a self-contained capability with its own `SKILL.md` definition. The router (`my-router`) uses project rules, the routing table and installed skill descriptions. It considers `prun` for independent work within a task.
 
 <div class="grid cards" markdown>
 
@@ -16,7 +16,7 @@
 
     ---
 
-    Context-aware dispatcher. Picks the right skill from prompt keywords, file types, and directory hints.
+    Matches the requested action and deliverable to a workflow, including local skills without table entries.
 
     [:octicons-arrow-right-24: Deep docs](my-router.md)
 
@@ -87,7 +87,7 @@ In a fork of `anywhere-agents`:
 
 1. Create `skills/<your-skill>/SKILL.md` with the skill definition.
 2. Add `agents/openai.yaml` for Codex invocation and `.claude/commands/<your-skill>.md` for Claude Code invocation.
-3. Register the skill in `skills/my-router/references/routing-table.md` with triggering keywords, file types, and directory hints.
+3. Add one row to the source section of `skills/my-router/references/routing-table.md`. Name the action and any boundary with a similar task.
 4. Add regression tests where appropriate under `tests/`.
 
-See the eight shipped skills for reference structure.
+In a consuming project, keep additions in `skills/`. For overrides and multi-step routes see [Extending the Router](my-router.md#extending-the-router).

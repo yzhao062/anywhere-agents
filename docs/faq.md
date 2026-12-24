@@ -106,7 +106,7 @@
     3. `.agent-config/repo/skills/<name>/SKILL.md` (bootstrapped copy).
     4. Installed agent-platform plugins (e.g., Claude Code plugin skills).
 
-    If the skill exists but is not dispatching, verify the routing rules in `skills/my-router/references/routing-table.md`. The router prefers keyword matches over file-type matches; a too-generic keyword can accidentally match the wrong skill.
+    Compare the requested output with `routing-table.local.md`, the `## Routing` section in `AGENTS.local.md` and the [shipped table](skills/references/routing-table.md). A more specific local skill can win without a row. Check that its description says when to use it and that the requested format fits.
 
 ??? question "Is this maintained?"
     Yes — it is the author's daily-driver config. Changes land when the author needs them. Bug fixes and documentation improvements are accepted via PR. Feature requests that do not match the author's work should land in a fork.

@@ -16,6 +16,7 @@ Version tags apply uniformly to the repo content **and** the matching `anywhere-
 
 ### Changed
 
+- `my-router` checks the requested action and output against project routes and installed skill descriptions. It distinguishes plots from diagrams and plan reviews from one-time feedback. Local instructions can specify an ordered workflow or a document to read.
 - With personal opt-in, the primary can split research and batch revisions across native helpers, Agy and the other primary's headless CLI. Quota breaks ties between suitable workers. Named pools still take precedence. Workers refuse nested `prun` dispatch when the worker marker reaches them.
 
 - Paper reviews check the central question, title and evidence after cuts. For proposals, reviewers check sponsor fit, disclosures and final layout. Quantitative figures use a consistent visual language across related comparisons.

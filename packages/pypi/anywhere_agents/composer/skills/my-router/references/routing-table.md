@@ -1,69 +1,19 @@
-# Routing Table — Quick Reference
+# Routing table
 
-## Shipped Skills
+## Source skills
 
-| Skill | Triggers on | What it does |
+| Skill | Requested work | Scope and handoff |
 |---|---|---|
-| `implement-review` | staged changes + review request | Structured review loop with a reviewer agent (e.g., Codex); content-aware lenses for code, paper, proposal, or general |
-| `my-router` | any task (this skill) | Detects context and dispatches to the right skill |
-| `ci-mockup-figure` | "mockup", "HTML figure", "dashboard mockup", "timeline figure", "Gantt", "TikZ figure", "arrow routing" | Build HTML mockups of systems, dashboards, and timelines, then capture as space-efficient PNG/PDF figures; use TikZ or skia-canvas for abstract diagrams needing arrow routing |
-| `readme-polish` | "polish README", "modernize README", "README audit", "README rewrite", "README badges", "README hero image" | Audit a GitHub README and rewrite using modern 2025-2026 patterns (centered header, badges, hero image, GitHub alert callouts, emoji feature bullets, collapsibles, Mermaid diagrams) |
-| `prun` | parallel requests, complex problems, broad research or separable edits | The primary checks authorization, assigns independent work by fit and integrates. Native helpers may work alongside headless units. |
-| `agent-models` | "which model does", "switch the model", "change the effort", "model registry", "is the setting taking effect"; a script that launches a model | Show, check, and change the model and effort of every agent role through the one registry, `user/agent-models.json`; dispatchers resolve values at run time, and the skill reads back what each CLI actually ran on |
-| `editable-figure` | "editable figure", "PowerPoint figure", "PPTX figure", "editable diagram". Completing a build needs desktop PowerPoint validation; without it, explain the limitation and offer `ci-mockup-figure` rather than substituting it | Analyze the source, study references for the document type, and design a paper, proposal, or README figure delivered as native editable PowerPoint objects with publication or web exports |
+| `implement-review` | `/vet`, review a plan, staged changes or a diff, 审方案, 审暂存改动 | “Review this” with staged changes qualifies. Review a plan before staging. Follow the skill for lens and reviewer selection. Give a requested one-shot opinion directly. Peer review, panel scoring, author replies and intake are separate tasks. |
+| `programmatic-figure` | Plot measured results, CSV comparisons, ablations, heatmaps, 消融曲线 | Deliver the plot with runnable code. Even Figure 1 can be a data plot. In a mixed figure, this skill owns the measured panel. |
+| `editable-figure` | Create or simplify a native PowerPoint schematic, editable overview or mechanism figure, 可编辑图, 用 PPT 画图 | Prefer this for an editable explanatory figure inside a paper, proposal or README. Route a full deck to its presentation workflow. Check desktop PowerPoint before a build. If unavailable, explain the limit and offer a mockup only if useful. Never silently replace the requested PPTX. |
+| `ci-mockup-figure` | HTML mockup, interactive dashboard, screenshot, Gantt, TikZ or skia-canvas diagram, arrow routing, 系统示意图截图 | Match the requested capture or diagram format. A working application has a different deliverable. |
+| `readme-polish` | README layout, audit, structure, badges, hero, README 排版 | Use the installed writing workflow for prose. Combine both for a rewrite with layout changes. |
+| `agent-models` | Check or change an agent role's model or effort, verify settings, investigate `MODEL-MISMATCH`, or wire a model launcher | Run `show` and `doctor` before answering, and `verify` for actual runs. Never rely on memory. Questions about an experimental baseline belong with the experiment. |
+| `prun` | Parallel work, independent checks, broad searches, separable revisions, 并行核对 | The primary assesses execution separately from domain selection. A request to work alone stays solo. |
 
-Paper and proposal explanatory figure requests, especially overviews such as "overview figure", "Figure 1", "总览图", and "图 1", also load the `editable-figure` gallery for design preferences while retaining the requested output format. A data-analysis plot keeps its plotting workflow.
+## Overlapping requests
 
-The shipped routing table covers the seven skills above. To add your own: in a **fork of this repo**, add rows to this file. In a **consuming project**, this file is overwritten on every bootstrap, so register project-local skills in a bootstrap-proof location instead: a `routing-table.local.md` at the repo root, or a `## Routing` section in `AGENTS.local.md`. The router merges those rows on top of this table at dispatch time (local rows win on conflict). See the `my-router` SKILL.md section "Extending the Router" for the full recipe.
+For paper and proposal explanatory figures, including overviews (总览图, 图 1), read `editable-figure/references/gallery/index.md` through skill lookup even for a local variant or prompt-only work. Apply the gallery's required preference-first protocol for Yue Zhao. For other authors, confirm their own preferences. Inspect relevant images and feedback, map confirmed choices into the brief and compare the result with them. Keep requested SVG, screenshot, TikZ and prompt-only formats. Reading the gallery does not require PowerPoint.
 
-## Extension Template
-
-Copy this section and extend it with your own skills. In a fork, edit the tables below in place; in a consuming project, copy the rows into your bootstrap-proof `routing-table.local.md` (or an `AGENTS.local.md` `## Routing` section) instead, since this file is restored on every bootstrap. When a user's prompt matches keywords or files, the router dispatches to the corresponding skill.
-
-### Keyword-based routing
-
-| Keywords in prompt | Skill | Source |
-|---|---|---|
-| "review staged", "review changes", "review the diff" | `implement-review` | shipped |
-| "editable figure", "editable diagram", "PowerPoint figure", "PPTX figure" | `editable-figure` | shipped |
-| "mockup", "HTML figure", "HTML mockup", "interactive figure", "dashboard mockup", "Gantt", "screenshotable figure", "capture mode", "skia-canvas", "TikZ figure", "arrow routing" | `ci-mockup-figure` | shipped |
-| "polish README", "modernize README", "README audit", "README rewrite", "README badges", "README hero image", "GitHub README patterns" | `readme-polish` | shipped |
-| "which model does", "what model runs", "switch the model", "change the model", "change the effort", "effort level", "model registry", "is the setting taking effect", "MODEL-MISMATCH" | `agent-models` | shipped |
-| `<your-keywords>` | `<your-skill-name>` | `skills/` (local) or shared |
-
-### File-type routing
-
-If prompt keywords are ambiguous, inspect the files being worked on:
-
-| Files present | Likely context | Default skill |
-|---|---|---|
-| Staged git changes | Review needed | `implement-review` |
-| HTML mockup files for systems, dashboards, or timelines | Figure source | `ci-mockup-figure` |
-| `.pptx` figure sources beside a paper, proposal, or README | Editable figure source | `editable-figure` |
-| Top-level `README.md` flagged for audit or rewrite | Public-facing README | `readme-polish` |
-| `<your-file-type>` | `<your-context>` | `<your-skill>` |
-
-### Directory-hint routing
-
-Some projects declare their type via directory naming:
-
-| Directory pattern | Likely context | Default skill |
-|---|---|---|
-| `<your-directory-pattern>` (e.g., `proposals/`, `papers/`) | `<your-context>` | `<your-skill>` |
-
-## Lens Selection for implement-review
-
-When the router dispatches to `implement-review`, it also selects a review lens. The lens is content-type-aware:
-
-| Context | Lens | Criteria source |
-|---|---|---|
-| `.py`, `.js`, `.ts`, `.go`, `.rs`, code files | Code | Google eng-practices, Microsoft Engineering Fundamentals |
-| `.tex`/`.bib` in paper directory | Paper | NeurIPS, ICLR, ICML, ACL review guidelines |
-| `.tex`/`.bib`/`.md` in proposal directory | Proposal | Follow `implement-review` Phase 1a for agency or common proposal criteria |
-| Mixed or unclear | General | Completeness, correctness, consistency, clarity |
-
-See `implement-review/references/review-lenses.md` for full lens definitions.
-
-## Local-first Rule
-
-If a project has a more specific local skill (e.g., a project-local variant under `skills/` that overrides a shared skill), prefer the local version. Local skills are customized for the project context and should win over generic shared copies.
+When installed, `polish` handles human-facing drafting and revision once, including prose in a larger workflow. Distinguish a request to measure voice from a rewrite. Compare descriptions by the requested outcome. Checking an existing bibliography, adding support to a claim and finding who cites a paper need different evidence. An author replying to reviewer comments needs a response workflow. Downloading review materials alone never starts a review.

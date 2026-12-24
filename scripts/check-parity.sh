@@ -27,6 +27,7 @@
 #               baseline since the 2026-09 rewrite; both repos name
 #               the aa raw URLs, and ac-only lines live in
 #               ac/AGENTS.local.md),
+#               skills/my-router/{SKILL.md,agents/openai.yaml},
 #               skills/{implement-review,ci-mockup-figure,readme-polish,
 #               prun,editable-figure,programmatic-figure,agent-models} as recursive trees, and the shared-contract test files
 #               tests/test_{dispatch_codex,dispatch_claude,
@@ -70,9 +71,9 @@
 #               unusual drift is visible. A byte-for-byte match is a
 #               warning (sanitization may have been skipped during
 #               backport). Covers: user/settings.json
-#               (additionalDirectories stripping), skills/my-router
-#               (routing-table rewrite with extension guidance for
-#               forks). The keys of user/settings.json that mirror the
+#               (additionalDirectories stripping), skills/my-router/
+#               references/routing-table.md (edition-specific skills).
+#               The keys of user/settings.json that mirror the
 #               registry (model, effortLevel, advisorModel, two env
 #               entries) are not by design: each tree's own
 #               agent_models.py render --check must pass, so a sanitized
@@ -183,6 +184,8 @@ strict_files=(
   scripts/pre-push-smoke.sh
   scripts/remote-smoke.sh
   scripts/check-parity.sh
+  skills/my-router/SKILL.md
+  skills/my-router/agents/openai.yaml
   .claude/settings.json
   .githooks/pre-push
   .github/workflows/real-agent-smoke.yml
@@ -329,7 +332,7 @@ done
 # row drops these four entries). See
 # docs/anywhere-agents.md mirror-policy table for the updated status.
 
-# ---- STRICT: shared skills (recursive; my-router excluded - BY-DESIGN) ----
+# ---- STRICT: shared skills (recursive; router files checked individually) ----
 # __pycache__/ is excluded for the same reason it is under scripts/packs/:
 # bytecode is environment-specific, and a cache directory appears whenever an
 # agent or a test imports a helper module out of a skill tree. Six Python
@@ -436,6 +439,7 @@ fi
 $AA_INTERNAL_ONLY || printf '\n== expected to differ by design (summary; eyeball if delta is unusual) ==\n'
 by_design_files=(
   user/settings.json
+  skills/my-router/references/routing-table.md
 )
 for f in "${by_design_files[@]}"; do
   $AA_INTERNAL_ONLY && break
@@ -478,28 +482,6 @@ if ! $AA_INTERNAL_ONLY; then
       fail "user/settings.json rendered keys are stale in $root (run scripts/agent_models.py render there)"
     fi
   done
-fi
-
-# skills/my-router as a recursive tree. Its two copies route to different
-# skill inventories: ac's table names the research skills under
-# reference-skills/, aa's names the seven it ships plus fork guidance. That is
-# a functional split rather than a sanitization one, so it stays BY-DESIGN.
-# skills/editable-figure was BY-DESIGN for one release-preparation session
-# and is now STRICT above: the maintainer's decision is that the private
-# awarded-proposal and working-paper locators ship as written, which removes
-# the divergence and the standing re-sanitization obligation with it.
-if $AA_INTERNAL_ONLY; then
-  :
-elif [ ! -d "$AC_ROOT/skills/my-router" ] || [ ! -d "$AA_ROOT/skills/my-router" ]; then
-  fail "skills/my-router/ (missing on one side; expected sanitized mirror)"
-else
-  my_router_diff=$(diff -rq --exclude=__pycache__ "$AC_ROOT/skills/my-router" "$AA_ROOT/skills/my-router" 2>&1)
-  if [ -z "$my_router_diff" ]; then
-    printf '  WARN: skills/my-router/ matches byte-for-byte (expected to differ; sanitization may have been skipped)\n'
-  else
-    count=$(printf '%s\n' "$my_router_diff" | wc -l)
-    printf '  differs: skills/my-router/ (%d path-level deltas)\n' "$count"
-  fi
 fi
 
 # ---- Summary ----

@@ -66,12 +66,13 @@ bash ../agent-config/scripts/check-parity.sh
 #        bootstrap/bootstrap.{sh,ps1}, .claude/commands/*.md
 #        for all 8 shipped skills, and the STRICT skill trees (recursive)
 #        skills/{implement-review,ci-mockup-figure,readme-polish,prun,
-#        editable-figure,programmatic-figure,agent-models} (skills/my-router is BY-DESIGN below).
+#        editable-figure,programmatic-figure,agent-models} plus
+#        skills/my-router/{SKILL.md,agents/openai.yaml}.
 #        scripts/check-parity.sh is the authoritative membership list.
 #      BY-DESIGN (expected to differ; both sides must exist; a +/- line delta is
 #      reported per file for eyeball):
 #        user/settings.json (additionalDirectories stripping),
-#        skills/my-router (routing-table rewrite + extension guidance for forks).
+#        skills/my-router/references/routing-table.md (different skill inventories).
 #    bootstrap/bootstrap.{sh,ps1} were BY-DESIGN until ac/bootstrap was re-synced to aa's
 #    canonical composer-aware version. They are STRICT now: ac's bootstrap snippet still
 #    curls from ac, but the file served is byte-identical to aa's. check-parity.sh is the

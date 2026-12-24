@@ -493,6 +493,23 @@ class RepoValidationTests(unittest.TestCase):
             self.assertIn("display_name:", wrapper_text, skill_dir.name)
             self.assertIn(f"${skill_dir.name}", wrapper_text, skill_dir.name)
 
+    def test_router_indexes_each_source_skill_once(self) -> None:
+        router = SKILLS_DIR / "my-router"
+        self.assertIn("](references/routing-table.md)", read_text(router / "SKILL.md"))
+        table = read_text(router / "references/routing-table.md")
+        sources = {"Source skills": SKILLS_DIR}
+        for section, directory in sources.items():
+            with self.subTest(section=section):
+                _, heading, body = table.partition(f"## {section}\n")
+                self.assertTrue(heading, section)
+                body = body.split("\n## ", 1)[0]
+                names = re.findall(r"^\| *`([^`]+)` *\|", body, re.MULTILINE)
+                expected = [
+                    path.parent.name for path in directory.glob("*/SKILL.md")
+                    if path.parent != router
+                ]
+                self.assertCountEqual(names, expected)
+
     def test_skill_markdown_links_resolve(self) -> None:
         link_pattern = re.compile(r"\[[^\]]+\]\(([^)#]+)(?:#[^)]+)?\)")
         for skill_dir in self.skills:
