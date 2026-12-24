@@ -18,6 +18,7 @@ import time
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -106,6 +107,7 @@ if sys.argv[1:] == ["models"]:
     raise SystemExit(0)
 
 (log / "args.json").write_text(json.dumps(sys.argv[1:]), encoding="utf-8")
+(log / "worker").write_text(os.environ.get("PRUN_WORKER", ""), encoding="utf-8")
 (log / "pid.txt").write_text(str(os.getpid()), encoding="utf-8")
 if os.environ.get("MOCK_AGY_SPAWN_CHILD") == "1":
     child = subprocess.Popen(
@@ -251,6 +253,7 @@ class DispatchTaskAgyUnitTests(unittest.TestCase):
             module.balance_pool(module.DEFAULT_MODEL, states), (module.DEFAULT_MODEL, "")
         )
 
+    @patch.dict(os.environ, PRUN_WORKER="")
     def test_an_unreadable_registry_is_reported_and_not_replaced_by_a_literal(self) -> None:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -876,7 +879,7 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
         # The default-argv assertions must not inherit an operator's opt-in,
         # and a per-run override would replace the registry row or the
         # preflight these cases rely on, so only a test that sets one gets it.
-        for name in ("PRUN_AGY_SANDBOX", "ANTIGRAVITY_DISPATCH_MODEL",
+        for name in ("PRUN_WORKER", "PRUN_AGY_SANDBOX", "ANTIGRAVITY_DISPATCH_MODEL",
                      "ANTIGRAVITY_DISPATCH_EFFORT", "ANTIGRAVITY_PREFLIGHT"):
             env.pop(name, None)
         env.update(
@@ -947,7 +950,7 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
         attempts = []
         for code in (70, 0):
             target = self.root / f"attempt-{code}.md"
-            env = dict(os.environ, TMPDIR=str(self.root), TMP=str(self.root), TEMP=str(self.root),
+            env = dict(os.environ, PRUN_WORKER="", TMPDIR=str(self.root), TMP=str(self.root), TEMP=str(self.root),
                        ANTIGRAVITY_BIN=str(self.mock), ANTIGRAVITY_PREFLIGHT="off",
                        AGY_QUOTA_CACHE=quota, AGENT_MODELS_FILE=str(REGISTRY),
                        MOCK_AGY_LOG=str(self.root / f"log-{code}"), MOCK_AGY_EXIT=str(code),
@@ -1002,9 +1005,18 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
         ):
             self.assertTrue((state_dir / name).is_file(), name)
 
+    def test_nested_dispatch_refused_before_state(self) -> None:
+        result, target = self._run(extra_env={"PRUN_WORKER": "1"})
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("nested", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertFalse(self.log.exists())
+        self.assertFalse(target.exists())
+
     def test_default_mode_is_accept_edits_with_skip_permissions(self) -> None:
         result, _ = self._run(mode=None, own_cwd=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.log / "worker").read_text(encoding="utf-8"), "1")
         args = json.loads((self.log / "args.json").read_text(encoding="utf-8"))
         self.assertEqual(args[args.index("--mode") + 1], "accept-edits")
         self.assertIn("--dangerously-skip-permissions", args)
@@ -2252,6 +2264,7 @@ class DispatchTaskAgyIntegrationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         relay = (self.log / "prompt.txt").read_text(encoding="utf-8")
         expected_tail = f"--- UNIT REQUEST ---\n{original.rstrip()}\n--- END UNIT REQUEST ---\n"
+        self.assertIn("prun, /vet, native subagents", relay)
         self.assertTrue(relay.endswith(expected_tail))
         grok = self._load_grok_module()
         grok_lines = self._skip_bootstrap_lines(grok.build_prompt("TASK", "unit_a"))

@@ -25,7 +25,7 @@ Project-specific and task-specific instructions override these bullets when they
 
 - Python primary; Miniforge `py312` environment by default.
 - LaTeX for papers and proposals; Markdown for documentation; reStructuredText where Sphinx is in play.
-- The active coordinator drafts and revises reader-facing prose, including papers, proposals, emails and documentation. Wording from reviewers and workers points to a problem. The coordinator decides whether to revise and writes the fix.
+- The active coordinator drafts and revises reader-facing prose and alone edits the final text. Reviewers advise. For authorized batch revisions, workers may propose rewrites or patches in separate copies.
 - macOS by default; PyCharm and VS Code as editors.
 - `~/PycharmProjects/research-compute` (private repo <https://github.com/yzhao062/research-compute>) documents the lab's GPUs, model APIs, and credits. Read its `RESOURCE-GUIDE.md` before treating a resource as unavailable or paying for a commercial API.
 - `~/PycharmProjects/research-data/`, a local folder with no remote, holds long-lived files kept out of git (results, archives, backups, dataset caches). Read its `README.md` before downloading a corpus again, recomputing a listed result, or choosing where a new long-lived result goes. If the folder is missing, say so and do not recreate it.

@@ -36,7 +36,7 @@ Read this when you are about to override `ANTIGRAVITY_DISPATCH_MODEL`, `ANTIGRAV
   the registry's `second_model` (floated to its newest version) as the second group's model; a row
   without one leaves the group out of the routing. The worker is the Agy CLI either way, so a
   Claude model here spends Agy quota and never the coordinator's own account.
-  For mixed Agy and headless Claude batches, `--no-balance` skips that switch, keeps same-family
+  When paired with headless Claude or Codex, `--no-balance` skips that switch, keeps same-family
   upgrades, and stops on an exhausted default group (exit 75). A named model still takes precedence.
   `ANTIGRAVITY_DISPATCH_MODEL` disables headroom balancing for the run; the exhaustion rules below
   still apply to the model it names, including the fallback from an exhausted Claude and GPT group
@@ -86,4 +86,4 @@ Read this when you are about to override `ANTIGRAVITY_DISPATCH_MODEL`, `ANTIGRAV
 
 ## Automatic Launch Route
 
-When Claude Code coordinates in auto mode, its classifier judges each dispatcher command, and in two sessions it refused `dispatch-task-agy.py` and `dispatch-task.sh` with `[Unauthorized Access]` while it let the Grok dispatcher through, because the machine's `autoMode.allow` entry named only the Grok dispatchers. To run Agy units, and Codex units the user names, unattended under Claude Code auto mode, describe `dispatch-task-agy.py` and `dispatch-task.sh` in the same machine-local `~/.claude/settings.json` entry, after `"$defaults"`. `references/grok-executor.md` gives the limits that apply to any such entry, and `skills/implement-review/references/grok-backend.md` shows its shape. Without the entry, auto mode may refuse the unit; then tell the user, who can run the dispatch command with a `!` prefix or add the entry. When Codex coordinates, its own command approval policy governs launches rather than `~/.claude/settings.json`.
+When Claude Code coordinates in auto mode, its classifier judges each dispatcher command, and in two sessions it refused `dispatch-task-agy.py` and `dispatch-task.sh` with `[Unauthorized Access]` while it let the Grok dispatcher through, because the machine's `autoMode.allow` entry named only the Grok dispatchers. To run authorized Agy and Codex units unattended under Claude Code auto mode, describe `dispatch-task-agy.py` and `dispatch-task.sh` in the same machine-local `~/.claude/settings.json` entry, after `"$defaults"`. `references/grok-executor.md` gives the limits that apply to any such entry, and `skills/implement-review/references/grok-backend.md` shows its shape. Without the entry, auto mode may refuse the unit; then tell the user, who can run the dispatch command with a `!` prefix or add the entry. When Codex coordinates, its own command approval policy governs launches rather than `~/.claude/settings.json`.

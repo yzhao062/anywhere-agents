@@ -1,8 +1,8 @@
 # Codex Executor Reference (`dispatch-task.sh`)
 
-Read this when the user names Codex for a unit or a batch.
+Read this when dispatching a headless Codex unit.
 
-## dispatch-task usage (Codex, only when the user names it)
+## dispatch-task usage (Codex)
 
 ```
 bash scripts/dispatch-task.sh --prompt-file <prompt> --result-file <fresh abs result> --unit-id <id>
@@ -12,8 +12,8 @@ It takes only these three arguments, so a Codex unit gets no follow-up turn. Res
 exit codes, and `STATE-DIR` match Agy, so `monitor` and `gather` work; a `FALLBACK` holds the final
 message and the last 200 tail lines. Ahead of the unit prompt, the dispatcher sends a worker
 preamble: skip the bootstrap, banner, session-start, and router steps of any rule file, never commit
-or push, and return the `# <unit-id> result` block of the return contract. There is no quota
-routing; a Codex unit spends the Codex plan.
+or push, and return the `# <unit-id> result` block of the return contract. A Codex unit spends the Codex plan. When paired with Agy, pass
+`--no-balance` on the Agy command only.
 
 - **Model and effort come from the registry.** The `prun-worker` row for the Codex family names both
   (`agent_models.py resolve --family codex --role prun-worker`), and the dispatcher passes both with

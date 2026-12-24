@@ -120,7 +120,7 @@ cc 5h82% (3h4m) 7d38% (2d17h) | gpt 7d75% (6d3h) @now | agy 5h100% (4h59m) 7d100
 
 Claude、Codex 和 Agy 这三个 reviewer 的模型和 effort 都来自同一个 registry，`user/agent-models.json`，由 `scripts/agent_models.py` 读取（`agent-models` skill 用来查看、检查和修改它）。review 默认使用与交互 session 相同的 effort，不再有单独的下限。这三者的 dispatcher 都会写一份记录，把请求的模型和 effort 与 CLI 自己报告的实际值并列（review 写 `<state-dir>/review-model`，`prun` 单元写 `<state-dir>/model-actual`），报告的值与请求不一致时打印 `MODEL-MISMATCH`，报告缺失或不完整时打印 `MODEL-UNVERIFIED`。Bootstrap 会运行 `agent_models.py sync`，把交互用的 Codex 和 Agy 取值写进 `~/.codex/config.toml` 与 Antigravity 设置；设 `AGENT_MODELS_SYNC=off` 可跳过。
 
-Claude Code 和 Codex 均可主持 `/prun`。默认由 Agy 在临时目录或一次性克隆中执行各单元。`/prun claude` 使用无人值守的 Claude Code，默认模型和 effort 与 Workflow 一致。可以自由组合 `agy`、`claude`、`codex` 和 `grok`，例如 `/prun agy claude`。协调器按任务特点分配工作，也可以把同一任务交给多个 worker 独立核验或起草。worker 的模型和 effort 由 registry 的 `prun-worker` 行决定。在一次实测对比中，同一单元用 reviewer 系列模型跑，在 Agy 五小时额度上的消耗约为较小 worker 系列的四倍；协调器按任务真正可独立拆分的数量决定并行宽度，不设两个或三个 worker 的人为上限。
+在个人指令中授权后，Codex 默认搭配 Agy 和无头 Claude，Claude Code 默认搭配 Agy 和无头 Codex。主代理可以同时启用原生子代理。未授权自动派发时，单独输入 `/prun` 仍只使用 Agy。显式指定的组合优先，例如 `/prun claude` 或 `/prun agy claude`。主代理按任务适配度分配工作，可替代时参考剩余额度，核对结果后统一整合。模型和推理强度由注册表的 `prun-worker` 行指定。详见 [prun](skills/prun/SKILL.md)。
 
 ### 一份 AGENTS.md，每个 agent 一个生成文件
 
@@ -405,7 +405,7 @@ anywhere-agents/
 │   ├── programmatic-figure/       # 从数据和代码绘制科研图
 │   ├── implement-review/          # cross-model review loop with Phase 0 plan-review (signature skill)
 │   ├── my-router/                 # context-aware skill dispatcher
-│   ├── prun/                      # 并行派发，默认使用 Agy
+│   ├── prun/                      # 并行派发和独立核查
 │   └── readme-polish/             # audit + rewrite GitHub READMEs with modern patterns
 ├── packages/
 │   ├── pypi/                      # anywhere-agents PyPI CLI (pipx run anywhere-agents)

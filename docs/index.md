@@ -37,7 +37,7 @@ With `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto`, `/vet` uses Codex and `/vet agy` u
 
 The Agy dispatcher reviews an isolated export of the staged Git index with unattended execution permission, then atomically publishes `Review-Antigravity.md`. It can run tests and experiments, including generated-file writes inside the disposable snapshot, without touching the original worktree. The same validation-capability contract applies to every automated `/vet` backend. See [implement-review](skills/implement-review.md) for backend selection, preflight, model overrides, self-review guards, and failure handling.
 
-For parallel execution, `/prun` runs independent units unattended in scratch directories or disposable clones. Agy is the default. `/prun claude` selects headless Claude Code. Combine any named executors, as in `/prun agy claude`. The coordinator assigns work by task fit and may request independent checks or drafts of the same task.
+With personal opt-in, Codex pairs Agy with headless Claude and Claude Code pairs Agy with headless Codex. The primary can add native helpers for independent work. Without opt-in, bare `/prun` uses Agy alone. Named pools replace defaults, as in `/prun claude` or `/prun agy claude`. See [prun](skills/prun.md).
 
 The installed Claude Code status line also shows all three quota sources in a compact row:
 

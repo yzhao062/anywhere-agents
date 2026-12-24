@@ -158,6 +158,15 @@ class DispatchTaskClaudeTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0 if expected == "done" else 3, proc.stderr)
         self.assertIn(f"UNIT {state.name} {expected}", proc.stdout)
 
+    def test_nested_dispatch_refused_before_state(self):
+        self.env["PRUN_WORKER"] = "1"
+        proc = self.dispatch()
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("nested", proc.stderr)
+        self.assertEqual(proc.stdout, "")
+        self.assertFalse(self.calls.exists())
+        self.assertFalse(self.result.exists())
+
     def test_headless_scratch_worker_and_ledger(self):
         self.env.update(
             CLAUDECODE="1", CLAUDE_CODE_SESSION_ID="parent", CLAUDE_CODE_EFFORT_LEVEL="low",
@@ -176,6 +185,7 @@ class DispatchTaskClaudeTests(unittest.TestCase):
         self.assertIn(state, Path(call["cwd"]).parents)
         self.assertEqual(call["group"], os.getpgrp(), "worker must receive dispatch group signals")
         self.assertEqual(call["stdin"].count(PROMPT), 1)
+        self.assertIn("prun, /vet, native subagents", call["stdin"])
         args = call["args"]
         self.assertNotIn(PROMPT, " ".join(args))
         self.assertIn("-p", args)
@@ -194,6 +204,7 @@ class DispatchTaskClaudeTests(unittest.TestCase):
         blocked = " ".join(args[args.index("--disallowedTools") + 1:]).split(" --", 1)[0]
         self.assertTrue({"Agent", "Task", "Workflow"} <= set(blocked.replace(",", " ").split()))
         env = call["env"]
+        self.assertEqual(env["PRUN_WORKER"], "1")
         self.assertEqual(env["CLAUDE_CODE_EFFORT_LEVEL"], "medium")
         self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "subscription")
         self.assertEqual(env["CLAUDE_CODE_GIT_BASH_PATH"], "/custom/bash")

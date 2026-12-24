@@ -120,7 +120,7 @@ Without the user-level Auto-terminal default, add the channel once: `/vet auto a
 
 The Claude, Codex, and Agy reviewers take their model and effort from one registry, `user/agent-models.json`, which `scripts/agent_models.py` reads (the `agent-models` skill shows, checks, and changes it). A review runs at the effort of the interactive session by default, with no separate floor. Each dispatcher for these three writes a record with the model and effort it asked for next to what the CLI reported it ran on (`<state-dir>/review-model` for a review, `<state-dir>/model-actual` for a `prun` unit), and prints `MODEL-MISMATCH` when a reported value differs or `MODEL-UNVERIFIED` when the report is missing or incomplete. Bootstrap runs `agent_models.py sync` to write the interactive Codex and Agy values into `~/.codex/config.toml` and the Antigravity settings; set `AGENT_MODELS_SYNC=off` to skip it.
 
-Claude Code and Codex can both coordinate `/prun`. Agy runs each unit in a scratch directory or throwaway clone by default. `/prun claude` selects headless Claude Code with the Workflow defaults for model and effort. Combine any of `agy`, `claude`, `codex` and `grok`, as in `/prun agy claude`. The coordinator assigns tasks by fit and can send one task to multiple workers for independent checks or drafts. The registry's `prun-worker` rows set the worker model and effort. In one measured comparison, a unit on the reviewer family cost about four times as much on Agy's five-hour meter as the same unit on the smaller worker family. The coordinator chooses as many independent units as the task supports rather than imposing a two- or three-worker cap.
+With personal opt-in, Codex pairs Agy with headless Claude and Claude Code pairs Agy with headless Codex. The primary can add native helpers for independent work. Without opt-in, bare `/prun` uses Agy alone. Name workers to replace the pool, as in `/prun claude` or `/prun agy claude`. The primary assigns by fit, uses quota as a tie-breaker and checks each result before integration. Each worker takes its model and effort from the registry’s `prun-worker` rows. See [prun](skills/prun/SKILL.md) for permissions and routing.
 
 ### One `AGENTS.md`, Rules for Every Agent
 
@@ -403,7 +403,7 @@ anywhere-agents/
 │   ├── programmatic-figure/       # scientific plots from data and code
 │   ├── implement-review/          # cross-model review loop with Phase 0 plan-review (signature skill)
 │   ├── my-router/                 # context-aware skill dispatcher
-│   ├── prun/                      # parallel workers, Agy by default
+│   ├── prun/                      # parallel workers and independent checks
 │   └── readme-polish/             # audit + rewrite GitHub READMEs with modern patterns
 ├── packages/
 │   ├── pypi/                      # anywhere-agents PyPI CLI (pipx run anywhere-agents)

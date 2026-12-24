@@ -9,7 +9,7 @@ description: Context-aware router that detects work type and dispatches to the r
 
 A routing layer that sits between the outer workflow (e.g., `superpowers` brainstorm/plan/execute/verify) and domain skills. The router reads the working directory, file types, and user prompt to decide which skill to invoke, so the user does not need to remember skill names.
 
-In this repo's shipped form, the routing table has concrete entries for the seven shipped skills (`implement-review`, `ci-mockup-figure`, `readme-polish`, `editable-figure`, `agent-models`, `my-router` itself, and `prun` for explicit parallel fan-out intent). It is also designed as a **pattern you extend**. A fork of this repo edits `references/routing-table.md` directly. A consuming project, where that file is overwritten on every bootstrap, instead registers its own skills in a bootstrap-proof local file (`routing-table.local.md` at the repo root, or a `## Routing` section in `AGENTS.local.md`); the router reads those rows and dispatches to them. See [Extending the Router](#extending-the-router).
+The shipped table includes `prun` for parallel execution. Extend `references/routing-table.md` in a fork. In consumers, register project skills in `routing-table.local.md` or `AGENTS.local.md` so bootstrap preserves them. See [Extending the Router](#extending-the-router).
 
 ## When to Use Superpowers vs. Direct Dispatch
 
@@ -30,6 +30,8 @@ When superpowers is active, it handles workflow phases: brainstorm → plan → 
 When superpowers is not active (direct dispatch or quick task), the router works standalone.
 
 ## How Routing Works
+
+The primary also decides how to execute the chosen skill. For explicit parallel requests, complex problems, broad research or a batch of revisions, read `prun` and assess independent work even without a command. With user authorization, start useful native helpers and headless workers together when their contributions differ. Named pools replace defaults and include native helpers only on request. Preserve domain steps and local edit limits. Keep simple or tightly coupled work local. A dispatched unit or reviewer skips this decision.
 
 At dispatch time, the router checks three signals in order (keywords, file types, project structure). In a consuming project, before applying the shipped table below, it first merges any **consumer-local routing extensions**: a `routing-table.local.md` at the repo root, or a `## Routing` section in `AGENTS.local.md`. These two files survive bootstrap (the shipped table does not), so they are where a consuming repo registers its own skills; on a keyword or file-type conflict, the local row wins. See [Extending the Router](#extending-the-router).
 

@@ -16,6 +16,11 @@ withholds them (see `--mode` in SKILL.md and `PRUN_AGY_SANDBOX` in agy-quota-and
 Use WebSearch for discovery and WebFetch or curl for known pages. If a tool is unavailable,
 record the alternate path and verify the returned content. Keep the assigned executor.
 
+**Headless Codex** runs through `dispatch-task.sh` or `.ps1`. Check the tools available in
+that run. Use search if available and fetch public URLs with an allowed shell client such
+as curl. If access fails, record which sources remain unchecked. Never assume that the
+coordinator's browser or connectors are available to a worker.
+
 For web units:
 
 - **Discover a page when the URL is unknown**: give the unit the question and let it search; ask it

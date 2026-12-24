@@ -2,7 +2,7 @@
 
 Read this when the user names Grok for a unit or a batch.
 
-This reference documents the Grok executor for `prun` (`skills/prun/scripts/dispatch-task-grok.py`). Like Codex, a unit runs on Grok only when the user names Grok for that unit or batch. The coordinator never moves units to Grok on its own, including when Antigravity (`agy`) is out of quota or unreachable.
+This reference documents the Grok executor for `prun` (`skills/prun/scripts/dispatch-task-grok.py`). A unit runs on Grok only when the user names Grok for that unit or batch. The coordinator never moves units to Grok on its own, including when Antigravity (`agy`) is out of quota or unreachable.
 
 ## Command Contract and Flags
 

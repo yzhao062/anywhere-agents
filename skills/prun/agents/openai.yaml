@@ -1,4 +1,4 @@
 interface:
   display_name: "Prun"
-  short_description: "Run tasks in parallel on Agy or named headless workers"
-  default_prompt: "Use $prun with Agy by default. $prun claude selects headless Claude. Combine any named executors, as in $prun agy claude or $prun claude codex grok. Assign by task fit and allow independent attempts at the same task. Never substitute native subagents or Workflows. Look for skills/prun/SKILL.md first, then .claude/skills/prun/SKILL.md, then .agent-config/repo/skills/prun/SKILL.md. Follow its routing, dispatch and integration rules."
+  short_description: "Assign parallel work to authorized headless workers"
+  default_prompt: "Use $prun with the authorized default pool in Routing. $prun claude selects headless Claude. Combine any named executors, as in $prun agy claude or $prun claude codex grok. Assign by task fit and allow independent attempts at the same task. Only the primary can add native helpers under the skill rules. Look for skills/prun/SKILL.md first, then .claude/skills/prun/SKILL.md, then .agent-config/repo/skills/prun/SKILL.md. Follow its routing, dispatch and integration rules."

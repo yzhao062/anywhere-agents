@@ -344,6 +344,14 @@ class DispatchTaskGrokTests(unittest.TestCase):
                 break
         return proc, state_dir
 
+    def test_nested_dispatch_refused_before_state(self) -> None:
+        proc, state = self.run_dispatch(env_overrides={"PRUN_WORKER": "1"})
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("nested", proc.stderr)
+        self.assertIsNone(state)
+        self.assertFalse((self.log_dir / "invocations.log").exists())
+        self.assertFalse(self.result_path.exists())
+
     def test_normal_unit_contract_and_records(self) -> None:
         proc, state_dir = self.run_dispatch()
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -366,6 +374,7 @@ class DispatchTaskGrokTests(unittest.TestCase):
         self.assertEqual(recorded_args[recorded_args.index("--effort") + 1], "high")
 
         recorded_env = json.loads((self.log_dir / "env.json").read_text(encoding="utf-8"))
+        self.assertEqual(recorded_env["PRUN_WORKER"], "1")
         self.assertEqual(recorded_env.get("GROK_FOLDER_TRUST"), "0")
         self.assertEqual(recorded_env.get("GROK_CLAUDE_HOOKS_ENABLED"), "false")
         self.assertEqual(recorded_env.get("GROK_CLAUDE_MCPS_ENABLED"), "false")
@@ -377,6 +386,7 @@ class DispatchTaskGrokTests(unittest.TestCase):
 
         # Verify worker preamble
         relay = (self.log_dir / "prompt-relay.txt").read_text(encoding="utf-8")
+        self.assertIn("prun, /vet, native subagents", relay)
         self.assertIn("Skip the bootstrap, banner, session-start, and router steps", relay)
         self.assertIn("applicable local overrides", relay)
         self.assertIn("Never commit, push", relay)

@@ -234,7 +234,7 @@ strict_test_files=(
   tests/test_dispatch_task_agy.py
   tests/test_dispatch_task_claude.py
   tests/test_dispatch_task_grok.py
-  # The Codex worker restored for units the user names Codex for. Both scripts
+  # The headless Codex worker. Both scripts
   # sit under the recursive prun tree, so their contract test is gated too.
   tests/test_dispatch_task.py
   # The resolver's own tests and the drift guard: both repos carry the registry.

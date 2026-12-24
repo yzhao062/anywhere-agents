@@ -36,7 +36,7 @@ Find the resolver at `scripts/agent_models.py` in a source repository (`agent-co
 | Agy interactive | `sync` sets `model` in `~/.gemini/antigravity-cli/settings.json` to the display name `agy models` lists. |
 | Agy reviewer | `dispatch-gemini.py` takes the family stem and effort and floats to the newest version Agy lists. |
 | Grok reviewer / prun worker | No interactive config sync (`~/.grok/config.toml` is untouched). `dispatch-grok.py` and `dispatch-task-grok.py` pass `-m` and `--effort` from the `reviewer` and `prun-worker` rows; `verify --family grok` checks this dispatcher route. |
-| prun worker | `dispatch-task-agy.py` takes the Agy `prun-worker` row. `dispatch-task.sh` and `.ps1`, used only when the user names Codex for a unit, take the Codex one. `dispatch-task-grok.py`, used only when the user names Grok, takes the Grok one. |
+| prun worker | The `prun-worker` row for each authorized executor feeds its dispatcher: `dispatch-task-agy.py`, `dispatch-task-claude.py`, `dispatch-task.sh` or `.ps1` (Codex), and `dispatch-task-grok.py` (Grok by name only). |
 
 Facts that explain most surprises:
 

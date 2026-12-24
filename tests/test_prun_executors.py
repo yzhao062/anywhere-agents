@@ -24,7 +24,7 @@ def executors_table(text: str) -> list[list[str]]:
 
 
 class PrunExecutorContractTests(unittest.TestCase):
-    def test_executor_table_lists_agy_default_and_named_opt_in_workers(self) -> None:
+    def test_executor_table_maps_each_primary_to_its_peer(self) -> None:
         rows = executors_table(SKILL.read_text(encoding="utf-8"))
         names = [row[0] for row in rows]
         self.assertEqual(
@@ -37,13 +37,13 @@ class PrunExecutorContractTests(unittest.TestCase):
                 "Active session (Claude Code or Codex)",
             ],
         )
-        self.assertIn("default worker", rows[0][2])
+        self.assertIn("either primary", rows[0][2])
         self.assertIn("prun-worker", rows[0][2])
         self.assertIn("dispatch-task-agy.py", rows[0][2])
-        self.assertIn("Only when the user names Claude", rows[1][2])
+        self.assertIn("under Codex", rows[1][2])
         self.assertIn("prun-worker", rows[1][2])
         self.assertIn("dispatch-task-claude.py", rows[1][2])
-        self.assertIn("Only when the user names Codex", rows[2][2])
+        self.assertIn("under Claude", rows[2][2])
         self.assertIn("prun-worker", rows[2][2])
         self.assertIn("dispatch-task.sh", rows[2][2])
         self.assertIn("Only when the user names Grok", rows[3][2])

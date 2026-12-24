@@ -1,6 +1,6 @@
 # Headless Claude workers
 
-Use this dispatcher for an explicitly requested Claude unit. It uses the local Claude Code
+Use this dispatcher for an authorized Claude unit. It uses the local Claude Code
 login and shares that account's quota with Claude sessions. The model and effort come from
 the registry's Claude `prun-worker` role, which defaults to the Workflow model
 (`worker`) and effort (`interactive`).

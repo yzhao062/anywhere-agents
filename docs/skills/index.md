@@ -1,6 +1,6 @@
 # Skills
 
-`anywhere-agents` ships eight skills. Each is a self-contained capability with its own `SKILL.md` definition. The router (`my-router`) dispatches automatically for routing-table matches; `prun` is invoked by explicit parallel fan-out intent.
+`anywhere-agents` ships eight skills. Each is a self-contained capability with its own `SKILL.md` definition. The router (`my-router`) dispatches automatically for routing-table matches. It considers `prun` for independent work within a task.
 
 <div class="grid cards" markdown>
 
@@ -40,7 +40,7 @@
 
     ---
 
-    Agy is the default. Name any combination of Agy, Claude, Codex and Grok. The coordinator can split work or request independent checks.
+    With personal opt-in, Codex pairs Agy with headless Claude and Claude Code pairs Agy with headless Codex. The primary can add native helpers for independent work. Without opt-in, bare `/prun` uses Agy alone.
 
     [:octicons-arrow-right-24: Deep docs](prun.md)
 

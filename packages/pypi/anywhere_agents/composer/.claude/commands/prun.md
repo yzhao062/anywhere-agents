@@ -1,5 +1,5 @@
 ---
-description: "Run prun: parallel fan-out on Agy, or named headless Claude, Codex, or Grok workers (the session coordinates)"
+description: "Run prun: assign parallel work to authorized headless workers"
 argument-hint: "[agy|claude|codex|grok ...] [task description or context]"
 ---
 
@@ -7,4 +7,4 @@ Read and follow the skill definition. Look for it at `skills/prun/SKILL.md` firs
 
 Command arguments from the slash invocation: `$ARGUMENTS`
 
-Default to Agy. `/prun claude` selects headless Claude. Combine any named executors, as in `/prun agy claude` or `/prun claude codex grok`. The coordinator assigns work by task fit and may send the same task to multiple workers for independent results. Follow the skill's routing and dispatch rules. Never substitute a native subagent or Workflow.
+Use the authorized default pool in Routing. `/prun claude` selects headless Claude. Combine named workers as in `/prun agy claude` or `/prun claude codex grok`. Only the primary can add native helpers under the skill rules.
