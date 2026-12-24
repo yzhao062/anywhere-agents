@@ -58,15 +58,18 @@ function download(url, dest) {
 function showHelp() {
   process.stdout.write(`anywhere-agents ${VERSION}
 
+One highly personalized harness for Claude Code and Codex.
+Bootstrap fetches from main, replaces AGENTS.md in this project and changes
+user settings across projects, including shell permissions.
+
 Usage:
   anywhere-agents             run bootstrap in the current directory
   anywhere-agents --dry-run   print what would run without fetching or executing
   anywhere-agents --version   print version
   anywhere-agents --help      print this help
 
-This CLI downloads the latest shell bootstrap from
-https://github.com/${REPO}/tree/main/bootstrap and runs it in the cwd.
-See the GitHub repo for what bootstrap does and how to customize.
+Pack management and uninstall require the Python CLI.
+Review the defaults at https://anywhere-agents.readthedocs.io/en/latest/install/
 `);
 }
 

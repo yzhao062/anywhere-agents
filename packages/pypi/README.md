@@ -46,7 +46,7 @@ anywhere-agents pack verify
 anywhere-agents pack add --help
 ```
 
-On a [fresh installation](https://anywhere-agents.readthedocs.io/en/latest/install/#verify-the-installation), look for `agent-style` and `aa-core-skills` in the output of `pack verify`. The `pack list` command shows user selections and can be empty even when both defaults are deployed.
+On a [fresh installation](https://anywhere-agents.readthedocs.io/en/latest/install/#verify-the-installation), look for `agent-style` and `aa-core-skills` in the output of `pack verify`. The `pack list` command shows explicit user and project selections and can be empty even when both defaults are deployed.
 
 Verification can query remote revisions and update lock metadata. Use `pack add` only for sources you trust. It records a user-level selection and also deploys into the current bootstrapped project. Select a pack with `--pack` and a revision with `--ref`.
 

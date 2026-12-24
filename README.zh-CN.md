@@ -60,7 +60,7 @@ anywhere-agents
 anywhere-agents pack verify
 ```
 
-三条命令依次安装 Python CLI、应用配置、检查部署结果。首次按默认设置安装后，应能看到 `agent-style` 和 `aa-core-skills`。`pack list` 显示的是用户自行选择的包，即使两个默认包都已安装，列表也可能为空。
+三条命令依次安装 Python CLI、应用配置、检查部署结果。首次按默认设置安装后，应能看到 `agent-style` 和 `aa-core-skills`。`pack list` 显示用户配置和项目配置中明确选择的包，即使两个默认包都已安装，列表也可能为空。
 
 检查最新的 `.agent-config/last-run.json`，确认 `completed: true` 和 `last_phase: finalize`，然后查看 CLI 的最终输出。Shell 脚本执行完后，Python 启动器还会根据配置核对和同步已部署的包。
 

@@ -44,7 +44,7 @@ The npm launcher runs the shell bootstrap directly and delegates `pack` and `uni
 pipx run anywhere-agents pack verify
 ```
 
-On a [fresh installation](https://anywhere-agents.readthedocs.io/en/latest/install/#verify-the-installation), look for `agent-style` and `aa-core-skills` in the output of `pack verify`. The `pack list` command shows user selections and can be empty even when both defaults are deployed.
+On a [fresh installation](https://anywhere-agents.readthedocs.io/en/latest/install/#verify-the-installation), look for `agent-style` and `aa-core-skills` in the output of `pack verify`. The `pack list` command shows explicit user and project selections and can be empty even when both defaults are deployed.
 
 Verification can query remote revisions and update lock metadata. For [cleanup](https://anywhere-agents.readthedocs.io/en/latest/install/#uninstalling), use `pipx run anywhere-agents uninstall --all` before removing the project cache. This removes recorded pack outputs but cannot restore all previous settings or permissions. To remove the global npm launcher itself, run `npm uninstall -g anywhere-agents`.
 

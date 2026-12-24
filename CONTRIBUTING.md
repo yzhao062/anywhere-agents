@@ -1,36 +1,25 @@
 # Contributing
 
-Thank you for your interest. `anywhere-agents` is a curated, maintained configuration — it is not a framework with a broad mandate. Contribution scope is narrower than a typical open-source project. Please read this before opening an issue or PR.
+`anywhere-agents` is a highly personalized harness for Claude Code and Codex. It reflects the maintainer’s daily workflow. Before trying a change, [review the settings that affect other projects](https://anywhere-agents.readthedocs.io/en/latest/install/#user-settings-and-permissions).
 
 ## What lands upstream
 
-- **Bug reports** for the bootstrap scripts, guard hook, skills, or tests that break on a supported platform (Linux, macOS, Windows 11)
-- **Documentation fixes** (typos, broken links, unclear explanations)
-- **PRs that fix clear bugs** in the shipped skills or infrastructure
-- **Compatibility fixes** for updates to Claude Code, Codex, or GitHub Actions that break existing behavior
+- Reproducible bugs in bootstrap, the CLIs, packs, hooks, skills or tests on Linux, macOS or Windows 11
+- Documentation fixes, including broken links and unclear examples
+- Compatibility fixes for Claude Code, Codex and GitHub Actions
 
-## What does not land upstream
+## What to keep in your project or fork
 
-- **Feature requests that do not match the maintainer's workflow** — fork and implement in your own copy
-- **New skills** — the shipped skill set (`implement-review`, `my-router`, `ci-mockup-figure`, `readme-polish`, `prun`, `editable-figure`, `programmatic-figure`, `agent-models`) is deliberately curated. Add your own skills to your fork; the router is designed to be extended.
-- **Style preferences that conflict with existing `AGENTS.md` defaults** — the defaults are the product. If you disagree, fork.
-- **Multi-agent expansion** — support for Cursor, Aider, Gemini CLI, etc. is out of scope for v1.x. Fork if you need it.
-- **Packaging work** (CLI, YAML manifest, web UI) — out of scope by design; see README.
+Keep your own writing rules and team conventions in `AGENTS.local.md`. Put a project skill in `skills/<name>/SKILL.md`. The [router](https://anywhere-agents.readthedocs.io/en/latest/skills/my-router/) can select it by description.
+
+Use a fork for additional lead agents, new bundled skills, different shared defaults or new interfaces. The two supported leads can already ask other agents to review a change or handle a subtask.
 
 ## How to fork and customize
 
-This is the primary way to use `anywhere-agents`:
-
-1. Fork `yzhao062/anywhere-agents` to your GitHub account
-2. Edit:
-   - `AGENTS.md` — user profile, writing defaults, environment conventions
-   - `user/settings.json` — user-level permissions, env vars
-   - `.claude/settings.json` — project-level permissions
-   - `skills/` — add your own skill directories
-   - `skills/my-router/references/routing-table.md` — register your skills with the router
-   - `bootstrap/bootstrap.sh` and `bootstrap/bootstrap.ps1` — update the repo URL if different from your fork
-3. Point your consumer repos at your fork (change the URL in the bootstrap block)
-4. Pull upstream updates periodically: `git remote add upstream https://github.com/yzhao062/anywhere-agents.git && git pull upstream main`, resolve conflicts normally
+1. Fork [anywhere-agents](https://github.com/yzhao062/anywhere-agents) and review `AGENTS.md`, `user/settings.json`, `.claude/settings.json` and `user/agent-models.json`.
+2. Edit your defaults in the fork. In the Bootstrap section of `AGENTS.md`, replace `yzhao062/anywhere-agents` with your `OWNER/REPO` in both script URLs. Run `python scripts/generate_agent_configs.py --root .` and update the URL expectations in `tests/test_repo.py`. Keep private settings and credentials out of version control.
+3. In a consumer project, [download the script from your fork](https://anywhere-agents.readthedocs.io/en/latest/install/#raw-shell) and pass `OWNER/REPO` to it on the first run. Verify `.agent-config/upstream`.
+4. Review upstream changes before merging them into your fork, especially changes to permissions and hooks.
 
 ## Filing a bug
 
@@ -39,7 +28,7 @@ Open an issue with:
 1. **Platform** (OS version, Claude Code or Codex version, shell)
 2. **Reproduction steps** (exact commands, starting state)
 3. **Expected behavior** (what should have happened)
-4. **Actual behavior** (what did happen, including full error output)
+4. **Actual behavior** (what happened, with relevant error output and secrets removed)
 5. **Workaround** (if any)
 
 ## Submitting a PR

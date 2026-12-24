@@ -1,6 +1,6 @@
 site_name: anywhere-agents
-site_description: "One harness for Claude Code and Codex. Share project rules, route tasks to skills and review changes across agents."
-site_url: https://anywhere-agents.readthedocs.io/
+site_description: "One harness for Claude Code and Codex. Highly personalized project rules, skill routing, parallel work and independent review."
+site_url: https://anywhere-agents.readthedocs.io/en/latest/
 site_author: Yue Zhao
 repo_url: https://github.com/yzhao062/anywhere-agents
 repo_name: yzhao062/anywhere-agents

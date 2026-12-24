@@ -95,7 +95,7 @@ For Claude, the expanded view reads the newest usable sample from `~/.claude/rat
 
 ## Pack Management CLI
 
-Use the Python CLI to manage packs. `anywhere-agents pack list` shows your user selections, which may be empty on a default installation. `anywhere-agents pack verify` checks what the project has deployed. It can query remotes and update revision records.
+Use the Python CLI to manage packs. `anywhere-agents pack list` shows explicit user and project selections, which may be empty on a default installation. `anywhere-agents pack verify` checks what the project has deployed. It can query remotes and update revision records.
 
 Use `packs:` in `agent-config.yaml` for shared choices. Inspect a pack’s source before adding it. Active packs can install executable skills and hooks. Even a policy called `prompt` can apply updates automatically. See [update policy](rule-pack-composition.md#update-policy) and the [FAQ](faq.md).
 

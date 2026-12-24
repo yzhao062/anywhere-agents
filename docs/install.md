@@ -58,7 +58,9 @@ Alternatively, install the launcher once with `npm install -g anywhere-agents`. 
 
 If you prefer to inspect the script locally, download it first. Read the saved file before running the last line. These commands run the bootstrap step alone. Use them in a consumer project, never in the source checkout of `anywhere-agents`.
 
-**Using a fork?** Replace `yzhao062/anywhere-agents` in the download URL with your fork’s `OWNER/REPO` and pass that same name to the script on the first run. Changing the download URL alone leaves the default upstream unchanged. Replace the last line below with `bash .agent-config/bootstrap.sh OWNER/REPO` or, in PowerShell, `& .\.agent-config\bootstrap.ps1 OWNER/REPO`. Check `.agent-config/upstream` after the fetch.
+**Using a fork?** First update both script URLs in your fork’s `AGENTS.md` and [regenerate the agent files](https://github.com/yzhao062/anywhere-agents/blob/main/CONTRIBUTING.md#how-to-fork-and-customize). Later sessions use those URLs. The packaged launchers always download the script from the public project.
+
+Replace `yzhao062/anywhere-agents` in the download URL with your fork’s `OWNER/REPO` and pass that same name to the script on the first run. Changing the download URL alone leaves the default upstream unchanged. For the last line below, use `bash .agent-config/bootstrap.sh OWNER/REPO` or, in PowerShell, `& .\.agent-config\bootstrap.ps1 OWNER/REPO`. Check `.agent-config/upstream` after the fetch.
 
 === "macOS / Linux"
 
@@ -112,7 +114,7 @@ With the Python CLI, audit the selected packs.
 anywhere-agents pack verify
 ```
 
-On a fresh default installation, look for `agent-style` and `aa-core-skills`. The command `anywhere-agents pack list` shows user selections and can be empty even when both defaults are deployed.
+On a fresh default installation, look for `agent-style` and `aa-core-skills`. The command `anywhere-agents pack list` shows explicit user and project selections and can be empty even when both defaults are deployed.
 
 The verification step leaves deployed files alone. It can contact remotes for mutable refs and record the latest known revisions in `.agent-config/pack-lock.json`.
 

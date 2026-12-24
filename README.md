@@ -60,7 +60,7 @@ anywhere-agents
 anywhere-agents pack verify
 ```
 
-These commands install the Python CLI, apply the setup and check deployment. Look for `agent-style` and `aa-core-skills` on a fresh default install. `pack list` shows user selections and can be empty even when both defaults are installed.
+These commands install the Python CLI, apply the setup and check deployment. Look for `agent-style` and `aa-core-skills` on a fresh default install. `pack list` shows explicit user and project selections and can be empty even when both defaults are installed.
 
 Check the latest `.agent-config/last-run.json` for `completed: true` and `last_phase: finalize`, then read the CLI’s final output. The Python launcher also reconciles packs after the shell script finishes.
 

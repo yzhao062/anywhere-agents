@@ -5,36 +5,35 @@ All notable changes to `anywhere-agents` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-Version tags apply uniformly to the repo content **and** the matching `anywhere-agents` PyPI / npm packages — they share one release stream. Consumers pinned to a specific tag get a stable snapshot; consumers on `main` receive ongoing updates.
+The Git tag and the Python and npm packages share a version. By default, both launchers fetch the bootstrap script from `main`. Pinning a package version does not freeze the shared rules or skills.
 
 ## [Unreleased]
 
+_No unreleased changes queued._
+
+## [0.13.0] — 2026-12-24
+
 ### Added
 
-- `/prun claude` runs headless Claude Code with the Workflow defaults for model and effort. Combine any named executors, for example `/prun agy claude`. The coordinator assigns work by task fit and can request multiple independent attempts. Pairing Agy with Claude or Codex uses `--no-balance` on Agy. Agy alone retains its quota balancing.
-- The `/vet` health check reads the model record. Check 11 prints `WARN check-11 model-mismatch requested=<model>/<effort> actual=<model>/<effort>` when the last `actual=` line of `<state-dir>/review-model` says `status=mismatch`, and the round checklist has the coordinator inspect it. The user hears about a reviewer that ran on another model or effort, and a pair that the CLI's own listing shows to be one model is recorded as a comparison that `scripts/agent_models.py` has to catch up with. Before, a mismatch reached only the dispatcher's stderr, which is how 26 Agy rounds from 2026-12-18 on recorded one and no coordinator saw it. `status=unknown` and a missing record pass, and the exit code does not change.
+- Run `/prun claude` to assign a task to headless Claude Code, or name several executors with `/prun agy claude`. The coordinator can assign independent attempts and compare results. Agy balances its own quota when used alone.
+- Check 11 in `/vet` reports a mismatch between the requested and recorded reviewer model or effort. The coordinator checks the discrepancy before accepting the review.
 
 ### Changed
 
-- Grok reviews use local evidence with web search and fetch disabled. The coordinator checks any external claims the reviewer flags.
-- The quota check in `/vet` and `prun` uses the latest valid Claude sample from the status line or VibeSignal. An explicit `CLAUDE_RL_CACHE` still selects one file.
-- `my-router` checks the requested action and output against project routes and installed skill descriptions. It distinguishes plots from diagrams and plan reviews from one-time feedback. Local instructions can specify an ordered workflow or a document to read.
-- With personal opt-in, the primary can split research and batch revisions across native helpers, Agy and the other primary's headless CLI. Quota breaks ties between suitable workers. Named pools still take precedence. Workers refuse nested `prun` dispatch when the worker marker reaches them.
-
-- Paper reviews check the central question, title and evidence after cuts. For proposals, reviewers check sponsor fit, disclosures and final layout. Quantitative figures use a consistent visual language across related comparisons.
-- Agy `worker` and `prun-worker` units run on Gemini Helium (`gemini-helium`) in place of Gemini 4 Hydrogen, at the same effort and the same API list price. Google released Helium on 2026-12-18 as Hydrogen's successor. A trial gave both models six tasks shaped like real `prun` units, three runs each. Both answered four of them without an error, and all six code changes passed the behavior tests once two checks that rejected valid code were corrected. In a literature search, Helium listed all eight core papers in every run, and Hydrogen listed four, seven, and seven. Over all six tasks Helium's token use cost 27% less at list price. `agent_models.py scan` now also flags `gemini-helium` as a model literal; it missed the name because its pattern required a version number.
-- Claude Code and Codex can each lead a task. By default, the other reviews it. Both can coordinate `prun` workers. The monitor now distinguishes a denied process check from a missing dispatcher, and Codex pack checks include the bundled core skills. The Codex family model changed for all roles.
+- Claude Code and Codex can each lead a task. By default, the other reviews it through a prompt you relay. With personal authorization, the lead can distribute research and batch edits across native helpers, Agy and the other lead’s CLI.
+- `my-router` checks the requested action and output against project routes and installed skill descriptions. It can select a local skill without a routing table entry.
+- The [model registry](https://github.com/yzhao062/anywhere-agents/blob/v0.13.0/user/agent-models.json) updates Codex across roles, raises its default interactive effort, changes the Agy worker model and updates the Grok model IDs. Review these defaults before upgrading.
+- Grok reviews use local evidence with web search and fetch disabled. The coordinator checks external claims. Quota checks use the latest valid Claude sample from the status line or VibeSignal unless `CLAUDE_RL_CACHE` selects one file.
+- Paper and proposal reviews check evidence, sponsor fit and final layout. Figure workflows use related work to explore different compositions and keep comparable results visually consistent.
+- The bilingual READMEs, website and CLI help identify this as a highly personalized harness and explain which permissions and settings affect other projects.
 
 ### Fixed
 
-- `prun` records the exit of each attempt separately from the result. A recovered monitor cannot certify partial output from a failed or unknown worker. `gather` accepts state directories for verified completion and labels a file-only wait `LANDED`.
-- `/vet` recognizes a terminal Claude failure after a lost handle even if the reviewer left a partial report.
-- Bootstrap checks the fetch before deployment. Both smoke scripts check the CLI exit and the final answer separately for each installed agent. Remote smoke also checks the installed Codex skill links.
-- Killing a `/vet` dispatcher during its export no longer leaves the partial snapshot in the temp root until the system clears it. The Agy, Grok, and Claude dispatchers delete the snapshot when they exit, but a killed process never reaches that step. On 2026-12-18 a Claude dispatcher died during the export and left 3 GB, in a repository whose full snapshot is 8.9 GB. Before its own export, each of the three dispatchers now removes, on macOS and Linux, every `<state-dir>/staged-snapshot` that meets four conditions, whichever backend made it. Its state directory has a name that parses, belongs to the invoking user and is not a link, names a dispatcher process that no longer exists, and holds no `prompt-relay`, the file every backend writes before it starts a reviewer. A reviewer can outlive a killed dispatcher, so a snapshot whose state directory holds `prompt-relay` stays, as before, until the system clears the temp root. The Agy and Grok dispatcher tests give the dispatchers they start a temp root of their own. Windows is unchanged.
-- A model check on an Agy run passes again. On 2026-12-18 Agy began to label `gemini-4-neon-high` as `Gemini Neon (High)`, with no version, where the label had been `Gemini 4 Neon (High)`. `scripts/agent_models.py` read a name only when it carried a version, so it compared the two whole and reported `MODEL-MISMATCH`. All 26 `/vet` Agy rounds on one machine over the next 13 hours recorded a mismatch, and a venue review panel asked its user whether to accept two Agy reviews. A name now reads the same with or without a version, in `actual`, `verify`, `doctor`, the session banner, and the `prun` worker check, while a different family or tier is still a mismatch.
-- `agent_models.py resolve --family grok` prints the model id the installed Grok CLI takes. The registry holds Grok 2.x ids, and the step that turns one into its CLI 1.x form (`grok-4.7-high-fast` to `grok-4.7-build-fast`, with the effort passed separately) ran only in the `/vet` and `prun` dispatchers and in `verify`. A caller that ran `resolve` and launched `grok` itself, as the `venue-review-panel` skill in `agent-pack` tells its coordinator to, handed CLI 1.x an id it does not list, and the Grok review did not run. `show` and the module's `resolve()` keep the registry's id, and so does the command when it finds no Grok CLI.
-- Restored the Grok quota display on Grok CLI 2.0.15. The probe reads account usage and falls back to billing when an older CLI reports an unknown method.
-- `/vet` Grok reviews and `prun` Grok units run again on Grok CLI 2.0, which refused the former registry id `grok-4.7-build-fast`. Grok 2.0 ids carry the effort and the fast tier, so the Grok rows in `user/agent-models.json` use `grok-4.7-high-fast`, and `grok-4.7-medium-fast` for the worker and prun-worker roles. Grok 2.0 reports only the base model, so `agent_models.py` records such a run as unverified instead of a mismatch.
+- Bootstrap coordinates concurrent fetches and checks the result before deployment. The launchers report child process failures, and `pack verify` handles older Windows console encodings.
+- `prun` distinguishes a completed worker from a file that merely appeared. It records each attempt’s exit status and prevents nested dispatch when the worker marker is present.
+- `/vet` detects a failed Claude review even when a partial report survives. On macOS and Linux, the Claude, Agy and Grok dispatchers remove abandoned snapshots from interrupted exports. Model checks recognize Agy labels without version numbers.
+- Grok dispatch and model resolution support CLI 1.x and 2.x. Quota reporting works with both account usage and the older billing interface.
+- Smoke tests check each agent’s exit status and final answer. Remote smoke also checks Codex skill links.
 
 ## [0.12.0] — 2026-11-28
 
@@ -1457,7 +1456,8 @@ Initial public release. The sanitized downstream of the author's private daily-d
 - **Medium** — README / CHANGELOG / hero overstated the guard hook's scope by listing `rm -rf` alongside Git/GitHub commands. Corrected to distinguish guard-covered commands from settings-based permission prompts.
 - **Low** — Trailing whitespace in `AGENTS.md`; `docs/hero.html` external avatar URL (vendored to `docs/avatar.jpg` for reproducibility). Both fixed.
 
-[Unreleased]: https://github.com/yzhao062/anywhere-agents/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/yzhao062/anywhere-agents/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/yzhao062/anywhere-agents/compare/v0.9.0...v0.10.0

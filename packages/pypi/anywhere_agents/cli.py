@@ -1,24 +1,8 @@
-"""CLI for anywhere-agents.
+"""Install the anywhere-agents harness and manage its packs.
 
-Subcommands:
-- Default (no subcommand): download + run the anywhere-agents shell
-  bootstrap in the current directory. Refreshes AGENTS.md, skills,
-  command pointers, and settings from the upstream repo. Same behavior
-  as v0.3.x.
-- ``pack add/remove/list``: manage the user-level pack config file
-  (``$XDG_CONFIG_HOME/anywhere-agents/config.yaml`` on POSIX,
-  ``%APPDATA%\\anywhere-agents\\config.yaml`` on Windows). Pack management
-  writes only to the user-level file; project-level config is owned by
-  consumer repos.
-- ``uninstall --all``: remove every aa-pack-owned output from the
-  current project via the composer's uninstall engine. Requires the
-  project to have been bootstrapped (needs
-  ``.agent-config/repo/scripts/packs/``). Exits with one of the six
-  codes defined by pack-architecture.md § "CLI contract for ``uninstall
-  --all``".
-
-Invariant: when invoked with no subcommand, behavior is identical to
-v0.3.x so existing usage continues unchanged.
+The default command runs the upstream bootstrap, then reconciles pack
+selections. Pack commands can update both user and project configuration.
+Run ``uninstall --all`` from a configured project to remove recorded outputs.
 """
 
 from __future__ import annotations
@@ -262,11 +246,13 @@ def _migrate_legacy_ac() -> None:
 def _bootstrap_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="anywhere-agents",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         description=(
-            "Download and run the anywhere-agents shell bootstrap in the "
-            "current directory. Refreshes AGENTS.md, skills, command pointers, "
-            "and settings from the upstream repo."
+            "One highly personalized harness for Claude Code and Codex.\n"
+            "Bootstrap fetches from main, replaces AGENTS.md in this project and changes\n"
+            "user settings across projects, including shell permissions."
         ),
+        epilog="Review the defaults at https://anywhere-agents.readthedocs.io/en/latest/install/",
     )
     parser.add_argument(
         "--dry-run",

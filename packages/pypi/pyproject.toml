@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "anywhere-agents"
-version = "0.12.0"
-description = "One harness for Claude Code and Codex. Share project rules, route tasks to skills and review changes across agents."
+version = "0.13.0"
+description = "One harness for Claude Code and Codex. Highly personalized project rules, skill routing, parallel work and independent review."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }
@@ -42,7 +42,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/yzhao062/anywhere-agents"
+Homepage = "https://anywhere-agents.readthedocs.io/en/latest/"
+Documentation = "https://anywhere-agents.readthedocs.io/en/latest/install/"
 Repository = "https://github.com/yzhao062/anywhere-agents"
 Issues = "https://github.com/yzhao062/anywhere-agents/issues"
 Changelog = "https://github.com/yzhao062/anywhere-agents/blob/main/CHANGELOG.md"
