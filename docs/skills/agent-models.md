@@ -1,12 +1,12 @@
 # agent-models
 
-Show, check, and change the model and effort every agent role runs on. One file, the registry (`user/agent-models.json`), names them. One script, the resolver (`scripts/agent_models.py`), reads it. No other file in a source repository or a consumer names a concrete model or effort level, so this page states the rules and leaves the values to the registry: run `agent_models.py show` in your checkout to see them.
+Use the shared registry (`user/agent-models.json`) to choose models and effort by role. The resolver lives at `scripts/agent_models.py` in the source checkout and `.agent-config/repo/scripts/agent_models.py` in a bootstrapped project.
 
-The skill is the way to answer "which model does this run on" without guessing, to change a row in one place, and to confirm that a change took effect. A config file that holds the right value proves nothing when another setting outranks it, so the skill checks at three levels: the configs against the registry (`doctor`), what each CLI reports it ran on (`verify`), and the record every dispatcher writes for a real review or `prun` unit.
+Start with `show` to read the registry. Run `doctor` to compare it with local settings. The `verify` command launches CLI probes and can use account quota. For a particular review or worker, inspect the dispatcher's record of the requested and reported values.
 
 !!! note "Changing a value is a source-repository task"
 
-    A consuming project reads the registry through `.agent-config/repo/`, which bootstrap refreshes, so `show`, `doctor`, and `verify` are the commands to use there. `set` edits the registry and renders `user/settings.json`, so it belongs in a fork of `anywhere-agents`. Bootstrap writes the interactive Codex and Agy values into each tool's own config; set `AGENT_MODELS_SYNC=off` to skip that step.
+    Bootstrap refreshes `.agent-config/repo/`, so make lasting changes with `set` in your own fork. It updates the registry and renders `user/settings.json`. Setting `AGENT_MODELS_SYNC=off` skips the interactive Codex and Agy sync. Bootstrap still merges Claude Code settings, including the advisor when configured.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#fdf5f6', 'primaryBorderColor': '#8b2635', 'primaryTextColor': '#1a1a1a', 'lineColor': '#8b2635'}}}%%

@@ -1,5 +1,5 @@
 site_name: anywhere-agents
-site_description: "A maintained, opinionated agent configuration for Claude Code and Codex."
+site_description: "One harness for Claude Code and Codex. Share project rules, route tasks to skills and review changes across agents."
 site_url: https://anywhere-agents.readthedocs.io/
 site_author: Yue Zhao
 repo_url: https://github.com/yzhao062/anywhere-agents
@@ -9,6 +9,12 @@ docs_dir: docs
 
 exclude_docs: |
   hero.html
+  banner.html
+  pack-cli-demo.gif
+  pack-cli-demo.tape
+  _demo-helpers/
+  _render_*
+  requirements.txt
   avatar.jpg
 
 theme:
@@ -81,7 +87,7 @@ plugins:
 nav:
   - Home: index.md
   - Install: install.md
-  - Rule packs: rule-pack-composition.md
+  - Packs: rule-pack-composition.md
   - Skills:
     - Overview: skills/index.md
     - implement-review:
@@ -114,6 +120,7 @@ nav:
       - Claude executor: skills/references/claude-executor.md
       - Codex executor: skills/references/codex-executor.md
       - State recovery: skills/references/state-recovery.md
+      - Routing checks: skills/references/routing-checks.md
       - Web units: skills/references/web-units.md
     - agent-models: skills/agent-models.md
     - programmatic-figure: skills/programmatic-figure.md
@@ -128,6 +135,9 @@ nav:
       - Space efficiency: skills/references/space-efficiency.md
       - Mechanism figures: skills/references/mechanism-figures.md
       - Position and concept figures: skills/references/position-and-concept-figures.md
+      - Workflow feedback: skills/references/recent-workflow-feedback.md
+      - Visual gallery: skills/references/gallery/index.md
+      - Figure preferences: skills/references/gallery/preferences.md
       - Panels and results: skills/references/panels-and-results.md
       - Iteration example: skills/references/iteration-example.md
       - Native PowerPoint: skills/references/native-powerpoint.md

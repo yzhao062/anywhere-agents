@@ -22,18 +22,13 @@
   color: var(--md-primary-fg-color--light);
 }
 
-/* Slate (dark) scheme link contrast: Material's slate background is
-   approximately #1e2129. The default --md-primary-fg-color of #a83a4a
-   gives ~2.58:1 against that, below WCAG AA 4.5:1 for normal text.
-   These overrides shift body links to lighter burgundy variants
-   (~4.71:1 and ~6.86:1) without affecting the header / nav surfaces
-   which keep the deeper burgundy for brand consistency. */
+/* Use lighter links on slate surfaces. */
 [data-md-color-scheme="slate"] .md-typeset a {
-  color: #d36b77;
+  color: #f3a4af;
 }
 
 [data-md-color-scheme="slate"] .md-typeset a:hover {
-  color: #e4939b;
+  color: #ffc8cf;
 }
 
 /* Header bar uses the primary color in Material; these keep the rest
@@ -44,4 +39,57 @@
 
 .md-tabs {
   background-color: var(--md-primary-fg-color--dark);
+}
+
+/* Home page */
+.md-typeset h1.aa-title {
+  color: var(--md-default-fg-color);
+  font-weight: 700;
+  font-size: clamp(1.65em, 3vw, 2.15em);
+  letter-spacing: -.035em;
+  line-height: 1.16;
+  margin-bottom: .65em;
+  text-wrap: balance;
+}
+.aa-note {
+  border-inline-start: .2rem solid var(--md-primary-fg-color);
+  background: rgba(139, 38, 53, .055);
+  padding: .65em 1em;
+}
+[data-md-color-scheme="slate"] .aa-note {
+  border-color: #e4939b;
+  background: rgba(228, 147, 155, .09);
+}
+.md-typeset .aa-note p {
+  margin: 0;
+}
+.aa-actions p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7em;
+}
+.md-typeset .aa-actions a.md-button {
+  padding: .45em 1em;
+  line-height: 1.5;
+  font-size: .9em;
+  border-radius: .25rem;
+}
+.md-typeset .aa-actions a.md-button--primary,
+.md-typeset .aa-actions a.md-button:is(:hover,:focus) {
+  background: #8b2635;
+  border-color: #8b2635;
+  color: white;
+}
+[data-md-color-scheme="slate"] .md-typeset .aa-actions a.md-button--primary,
+[data-md-color-scheme="slate"] .md-typeset .aa-actions a.md-button:is(:hover,:focus) {
+  background: #f4a7af;
+  border-color: #f4a7af;
+  color: #241521;
+}
+@media (max-width: 30em) {
+  .md-typeset .aa-actions a.md-button {
+    padding: .5em .7em;
+  }
+  .aa-actions p { gap: .5em; }
 }

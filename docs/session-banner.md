@@ -1,20 +1,22 @@
 # Session Banner
 
-Every session opens with a seven-line banner that says which agent versions are running, which skills and hooks are active, and whether the last refresh left anything to fix. Since the 2026-09 rewrite of `AGENTS.md`, a script computes the banner and the agent prints it; the rule in `AGENTS.md` § "Session Start Check" says when. This page covers the format, how each field is derived, the report file, the acceptance rule, and the fallback.
+The session-start banner reports agent versions, available skills, hook files and any refresh problems the renderer detects. A hook or bootstrap script computes the report. Your agent prints it according to the Session Start Check in `AGENTS.md`. A continuing conversation normally keeps its earlier acknowledgement.
 
 ## Format
+
+![Example session with one local skill and the default pack. The same report appears as text below.](session-banner.png)
 
 ```text
 📦 anywhere-agents active
    ├── OS: win32
    ├── Claude Code: 2.1.275 → 2.1.280 (auto-update: on) · <model> · effort=<level>
-   ├── Codex: 0.155.0 · <model> · <effort> · standard · fast_mode=false
-   ├── Skills: 1 local (paper-tools) + 2 pack (bibref-filler, dual-pass-workflow) + 8 shared (agent-models, ci-mockup-figure, editable-figure, implement-review, my-router, programmatic-figure, prun, readme-polish)
-   ├── Hooks: PreToolUse guard.py (agent-style 0.7.0), SessionStart session_bootstrap.py
+   ├── Codex: 0.155.0 · <model> · <effort> · default tier · fast_mode=false
+   ├── Skills: 1 local (paper-tools) + 8 pack (agent-models, ci-mockup-figure, editable-figure, implement-review, my-router, programmatic-figure, prun, readme-polish)
+   ├── Hooks: PreToolUse guard.py (agent-style <version>), SessionStart session_bootstrap.py
    └── Session check: all clear
 ```
 
-The agent replaces `<model>` with its own model id when it prints the banner, because no hook input carries the model reliably. The ` → <latest>` arrow appears only when a newer version is known. The check line reads `all clear` or a semicolon-separated list of issues, each actionable in one clause.
+Version numbers in the sample are illustrative. The agent fills the Claude Code model placeholder when it prints the report. A `→` indicates that the renderer knows of a newer release. The last line lists issues or says `all clear`. This check can establish whether the Claude hook files exist. It cannot tell you whether Codex trusts its hook.
 
 ## Where the Fields Come From
 
@@ -42,7 +44,9 @@ The check line combines, in this order:
 
 `pack_identity.py` is a read-only calculation that never fetches. It builds two sets and compares them.
 
-The user-level set is the `packs:` list of the user config (`%APPDATA%\anywhere-agents\config.yaml` on Windows, `$XDG_CONFIG_HOME/anywhere-agents/config.yaml` or `~/.config/anywhere-agents/config.yaml` elsewhere); an absent file is an empty list, and `AGENT_CONFIG_PACKS` is ignored. The project-level set starts from the host seeds (`agent-style`, plus `aa-core-skills` under Claude Code; `AGENT_CONFIG_HOST` selects the host, and an unset or unknown value means `claude-code`), then applies `agent-config.yaml` and `agent-config.local.yaml` in that order. Each layer replaces earlier entries of the same name, seeds included, and an explicit empty or null `packs:` clears everything accumulated so far. A seeded default, or a project entry that names a bundled default without a `source`, takes the identity recorded for it in `.agent-config/pack-lock.json` (`source_url`, `requested_ref`). With no lock entry, the identity comes from `.agent-config/repo/bootstrap/packs.yaml`, and a manifest entry without a `source` is `bundled:aa`. That is the same seeding `anywhere-agents pack verify` performs, which is why a user-level `agent-style` row does not count as a gap in every project that relies on the bundled default.
+The user list comes from `%APPDATA%\anywhere-agents\config.yaml` on Windows, or `$XDG_CONFIG_HOME/anywhere-agents/config.yaml` or `~/.config/anywhere-agents/config.yaml` on POSIX. A missing file gives an empty list. For **both Claude Code and Codex**, the project list starts with `agent-style` and `aa-core-skills`. The renderer then applies `agent-config.yaml` and `agent-config.local.yaml` in that order. A later entry replaces an earlier entry by name, and an empty or null list clears earlier selections. This comparison ignores transient `AGENT_CONFIG_PACKS` overrides.
+
+When a project selects a bundled default without specifying a source, the renderer uses `source_url` and `requested_ref` from `.agent-config/pack-lock.json`. Without a matching lock entry, it consults `.agent-config/repo/bootstrap/packs.yaml`. A bundled manifest entry without a source has the identity `bundled:aa`.
 
 The gap count is the number of user-level entries with no project entry of the same name, or whose normalized `(name, url, ref)` tuple differs. The update count is the number of lock entries whose `latest_known_head` and `resolved_commit` are both present and differ. Missing evidence is reported rather than counted as zero. A missing PyYAML, malformed YAML, a malformed row, or an absent lock makes the corresponding check `unavailable`, with the reason in the check line.
 
@@ -90,7 +94,7 @@ Before the first content of a reply, the agent walks up from the working directo
 
 ## Codex and Other Agents
 
-Codex 0.153.3 and later ship hooks, including `SessionStart`, but this project has not wired them yet (anywhere-agents#50). Codex and other invocation-based agents run bootstrap per the block at the top of `AGENTS.md`, then print the banner on the first reply of the invocation. They never read or write Claude's acknowledgement file. A dispatched reviewer that was told to skip the banner keeps skipping it.
+Bootstrap can register the [Codex PreToolUse guard](guard-hook.md#under-codex). The SessionStart refresh remains specific to Claude Code. Codex and other invocation-based agents follow the bootstrap instructions in `AGENTS.md` and print the banner on the first reply without touching Claude's acknowledgement file. Dispatched reviewers that were told to skip the banner keep skipping it.
 
 ## Tests
 

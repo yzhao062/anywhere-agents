@@ -1,6 +1,6 @@
 # AGENTS.md Reference
 
-The shared `AGENTS.md` is the file every consuming project reads to inherit its defaults. The current source is always [AGENTS.md on GitHub](https://github.com/yzhao062/anywhere-agents/blob/main/AGENTS.md). Since the 2026-09 rewrite it is one file of about 24 KB, byte-identical in `anywhere-agents` and in the maintainer's `agent-config` source repo, and it holds rules only. This page is the section-by-section reference, and it holds the mechanism and the rationale the file itself leaves out.
+[AGENTS.md on GitHub](https://github.com/yzhao062/anywhere-agents/blob/main/AGENTS.md) contains the baseline rules. Bootstrap composes a project copy with the selected packs. Keep local changes in `AGENTS.local.md`. This page explains what the rules mean and which files the two agents discover.
 
 ## Editing Contract
 
@@ -24,7 +24,7 @@ Why the diet: the file had grown by patching to 74.6 KB in one repo and 66.0 KB 
 
 **Shell Command Style, Writing Defaults, Formatting Defaults.** The four shell rules: no compound `cd`, no nested PowerShell `-Command`, no backslash-heavy or commented inline payloads, and background waits for long jobs. The banned-word list is a default AI-tell list to trim or extend in a fork. The formatting rules include the copy-paste block rule and the rule that a document-length draft goes in a file.
 
-**Skills, Task Routing, Memory and Persistence, Tool-Use Reliability.** The three-path skill lookup order, the single-source rule for `SKILL.md`, the slash-command pointers and aliases, and the rule that a request for a skill or alias by `/<name>`, even mid-sentence, loads its current `SKILL.md`. Then the router and the no-fan-out rule, version-controlled files as the memory that travels, and the one-retry rule before reporting a file unreadable.
+**Skills, Task Routing, Memory and Persistence, Tool-Use Reliability.** The [router](skills/my-router.md) checks the requested action and deliverable against local routes, the routing table and installed skill descriptions. A request for a named skill loads its current `SKILL.md`. The primary checks authorization for [parallel work](skills/prun.md). Other rules cover shared records in version control and checking a failed read before declaring a file unavailable.
 
 **Environment.** Python discovery and `gh`. The Claude Code native installer and effort persistence ([Install](install.md)). The Codex policy lines ([Codex](codex.md)). The GitHub Actions minimums the session check compares pins against.
 
@@ -38,9 +38,9 @@ Why the diet: the file had grown by patching to 74.6 KB in one repo and 66.0 KB 
 
 | Content | Source | How fetched |
 |---|---|---|
-| The rules: bootstrap, precedence, roles, gates, shell, writing, formatting, skills, routing, environment, session check | `AGENTS.md` | `curl` or `Invoke-WebRequest` of the raw file |
+| Shared rules | `AGENTS.md` | Copied from the updated sparse checkout into `.agent-config/AGENTS.md`, with a raw download fallback when the file is absent |
 | Per-agent rule files (`CLAUDE.md`, `agents/codex.md`) | Generated from `AGENTS.md` by `scripts/generate_agent_configs.py` | Regenerated locally on every bootstrap; a hand-authored file is preserved with a warning |
-| Shared skills (`agent-models`, `ci-mockup-figure`, `editable-figure`, `implement-review`, `my-router`, `programmatic-figure`, `prun`, `readme-polish`) | `skills/` | Sparse `git clone` into `.agent-config/repo/` |
+| [Core skills](skills/index.md) | `skills/` | The sparse checkout contains the definitions. The `aa-core-skills` pack deploys them to `.claude/skills/`. See [Codex skill links](codex.md#repository-skills) for platform differences. |
 | The model registry (`user/agent-models.json`), its resolver (`scripts/agent_models.py`), and the `agent-models` skill | `user/`, `scripts/`, and `skills/agent-models/` | Sparse `git clone` into `.agent-config/repo/`. The skill also deploys through the `aa-core-skills` pack, like the other shared skills, while the resolver and the registry stay in the clone. Bootstrap runs the resolver's `sync` (opt out with `AGENT_MODELS_SYNC=off`) to write the interactive Codex and Agy values into their own configs, and dispatchers resolve review and worker values from the registry at run time |
 | Slash-command pointers for the shared skills, plus the `vet` alias | `.claude/commands/` | Sparse clone, then a non-destructive copy into the project's `.claude/commands/` |
 | Project defaults (`permissions`, `attribution`, and the like) | `.claude/settings.json` | Sparse clone, then a key-level merge into the project's `.claude/settings.json` on every run |
@@ -48,7 +48,7 @@ Why the diet: the file had grown by patching to 74.6 KB in one repo and 66.0 KB 
 | The session banner renderer and its helper (`render_banner.py`, `pack_identity.py`) | `scripts/` | Run from the sparse clone by both bootstrap entry points and the SessionStart hook; the wheel carries a vendored copy beside the composer for the `anywhere-agents` command |
 | Passive packs (`agent-style` by default) | The pack's own repo | Fetched by the composer and appended to the root `AGENTS.md` between begin and end markers |
 
-The skill roster above is what `scripts/pre-push-smoke.sh`, `scripts/remote-smoke.sh`, and `real-agent-smoke.yml` ask an agent to list at release time. The shared file names the lookup paths rather than the roster, so the probe points the agent at the tree: `skills/*/SKILL.md` in a source checkout, `.claude/skills/*/SKILL.md` in a bootstrapped project. A second probe, run with every tool disabled, asks which skill `/vet` aliases; only the rules file says `implement-review`, so that answer proves the file itself was loaded.
+The pre-push and release smoke tests ask agents to list the skill directories they can reach. In a source checkout, look under `skills/`, and in a configured project, look under `.claude/skills/`. A separate probe asks which skill `/vet` aliases to check that the session received the project instructions.
 
 ## Consumer Repo Layout
 
@@ -64,9 +64,9 @@ Bootstrap maintains this layout on every run, so a new project inherits it on it
 | `todo/README.md` | tracked | seeded by bootstrap when absent |
 | `todo/` contents | untracked, gitignored | whatever a person drops in |
 
-**The three generated files are not tracked.** Their bytes depend on which packs the machine resolved and on whether composition ran. Two machines that are both current therefore produce different content, and each sees the other's as a diff to commit. Committing them also trains a reader to skim diffs in exactly the files where a degraded run shows up. A repo that already tracks one is left alone, because `.gitignore` does not untrack a path git already follows. Moving it out of the index is an operator decision, since the resulting commit removes the file for every other clone. Set `AGENT_CONFIG_TRACK_GENERATED` before bootstrap to keep all three out of `.gitignore`.
+**Bootstrap ignores generated files by default.** The same project can produce different files on machines with different pack selections. Git keeps tracking files already in the index. Decide separately whether to stop tracking them. Set `AGENT_CONFIG_TRACK_GENERATED=1` before bootstrap to omit the three files from the generated ignore entries.
 
-**`agent-config.yaml` uses the `packs:` key.** `rule_packs:` is a deprecated alias whose warning reads "accepted through v0.6.x", and the composer hard-fails on it at v1.0.0. The two are equivalent until then, and `packs:` wins when a file carries both.
+**Use `packs:` in `agent-config.yaml`.** It takes precedence over the deprecated `rule_packs:` alias. See [pack selection](rule-pack-composition.md#selection-order).
 
 ## The `todo/` Drop Box
 
@@ -76,7 +76,9 @@ Bootstrap maintains this layout on every run, so a new project inherits it on it
 
 The project merge takes the shared keys of `.agent-config/repo/.claude/settings.json` (`permissions`, `attribution`, `effortLevel`, and the like) into the project's `.claude/settings.json`; shared keys are updated on every run and project-only keys are preserved. The Bash entry point runs `scripts/merge_settings.py`, so it needs Python and leaves the file untouched without it; the PowerShell entry point falls back to an in-script merge. Since v0.8.0 the merge publishes and takes its backup only when the canonical bytes differ. A session-start refresh that changes nothing leaves the file and its backup history alone. Override a shared key locally in `.claude/settings.local.json`.
 
-The user-level step copies `scripts/guard.py` and `scripts/session_bootstrap.py` to `~/.claude/hooks/`, the statusline renderer and the quota readout to `~/.claude/`, and merges `user/settings.json` into `~/.claude/settings.json`: shared permissions, the hook wiring, the statusLine command, and the model and effort keys (`model`, `effortLevel`, and the `env` entries `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL`), whose values `scripts/agent_models.py render` takes from `user/agent-models.json`. The same bootstrap step then runs `agent_models.py sync`, which writes the interactive Codex and Agy values into `~/.codex/config.toml` and the Antigravity settings (set `AGENT_MODELS_SYNC=off` to skip it). A fork that does not want user-level changes removes that section from the bootstrap script.
+The user-level step copies `guard.py` and `session_bootstrap.py` to `~/.claude/hooks/` and the status line and quota scripts to `~/.claude/`. It merges [shared user settings](https://github.com/yzhao062/anywhere-agents/blob/main/user/settings.json) into `~/.claude/settings.json`, including permissions, hooks, the status line, advisor, model, effort and environment keys. These settings can affect other projects.
+
+The [model registry](skills/agent-models.md) supplies the shared model settings. Setting `AGENT_MODELS_SYNC=off` skips the separate sync of interactive Codex and Agy values. Claude Code settings still merge, and the Bash bootstrap can still register the [Codex guard](guard-hook.md#under-codex).
 
 Every run writes `.agent-config/last-run.json`, a machine-readable record of the phases the bootstrap completed and the files each one wrote. `run_id` identifies the run. `completed: false` means the refresh did not complete every required step. Either the script stopped early, or it reached finalization after a degraded step. A composition that could not run and left the previous composed file in place is the common degraded case. `last_phase` names the latest recorded phase. Each entry in `steps` carries a phase, a status (`ok`, `skipped`, or `failed`), and a reason or return code, which is where the failure or skip is explained. The ledger covers the bootstrap script only. The wheel-side `pack verify` heal pass that the `anywhere-agents` command runs afterwards is recorded in `.agent-config/pack-lock.json`. The session banner reads the ledger to name a failed phase or a skipped step in its check line; see [Session banner](session-banner.md).
 

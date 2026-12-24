@@ -2,20 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>anywhere-agents — session start banner</title>
+<title>anywhere-agents | Session banner</title>
 <style>
   :root {
     --bg:        #f7f5f2;
     --term-bg:   #1a1b26;
     --term-fg:   #c0caf5;
-    --tree:      #565f89;
+    --tree:      #99a6c6;
     --label:     #9ece6a;
     --value:     #c0caf5;
     --cardinal:  #ff7a93;
     --arrow:     #ffb86c;
     --on:        #9ece6a;
     --off:       #f7768e;
-    --dim:       #565f89;
+    --dim:       #99a6c6;
     --prompt:    #7aa2f7;
     --caption:   #666;
     --usc:       #8b2635;
@@ -49,7 +49,7 @@
     font-size: 13.5px;
     line-height: 1.72;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.10);
-    white-space: pre;
+    white-space: pre-wrap;
   }
   .term-bar {
     display: flex;
@@ -95,16 +95,17 @@
 <div class="sheet">
 
   <h1>Session start banner</h1>
-  <div class="subtitle">What you see as the first content of every Claude Code or Codex session after bootstrap runs.</div>
+  <div class="subtitle">Example after bootstrap. Versions and available skills depend on your installation.</div>
 
   <div class="terminal"><div class="term-bar"><div class="dot r"></div><div class="dot y"></div><div class="dot g"></div></div><span class="prompt">&gt; </span><span class="muted">hi</span>
 
 <span class="banner">📦 anywhere-agents active</span>
 <span class="tree">   ├── </span><span class="label">OS:</span> win32
-<span class="tree">   ├── </span><span class="label">Claude Code:</span> 2.1.112 <span class="arrow">→</span> 2.1.115 (auto-update: <span class="on">on</span>) · Opus 4.8 · effort=max
-<span class="tree">   ├── </span><span class="label">Codex:</span> 0.144.0 <span class="arrow">→</span> 0.144.1 · gpt-5.6-sol · max · fast · fast_mode=true<!-- agent-models: allow -->
-<span class="tree">   ├── </span><span class="label">Skills:</span> 5 shared (ci-mockup-figure, implement-review, my-router, prun, readme-polish)
-<span class="tree">   ├── </span><span class="label">Hooks:</span> PreToolUse guard.py, SessionStart session_bootstrap.py
+<span class="tree">   ├── </span><span class="label">Claude Code:</span> 2.1.275 <span class="arrow">→</span> 2.1.280 (auto-update: <span class="on">on</span>) · &lt;model&gt; · effort=&lt;level&gt;
+<span class="tree">   ├── </span><span class="label">Codex:</span> 0.155.0 · &lt;model&gt; · &lt;effort&gt; · default tier · fast_mode=false
+<span class="tree">   ├── </span><span class="label">Skills:</span> 1 local (paper-tools) + 8 pack (agent-models, ci-mockup-figure, editable-figure,
+               implement-review, my-router, programmatic-figure, prun, readme-polish)
+<span class="tree">   ├── </span><span class="label">Hooks:</span> PreToolUse guard.py (agent-style &lt;version&gt;), SessionStart session_bootstrap.py
 <span class="tree">   └── </span><span class="label">Session check:</span> <span class="on">all clear</span></div>
 
 

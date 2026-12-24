@@ -1,46 +1,40 @@
 # implement-review
 
-Structured cross-model review loop that sends staged changes to a reviewer agent and iterates until findings are resolved. Content-type-aware lenses apply established review criteria from the Google / Microsoft engineering playbooks (code), NeurIPS / ICLR / ICML / ACL guidelines (papers), and the NSF Merit Review / NIH Simplified Peer Review frameworks (proposals).
+Use `/vet` in Claude Code or `$implement-review` in Codex to review a plan or staged changes. With no reviewer preference, **Claude Code asks Codex, and Codex asks Claude Code**. The coordinator stays out of the reviewer pool. For a single opinion without a revision loop, ask for that directly.
 
-With `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto`, use `/vet` for the default reviewer or `/vet agy` for Gemini through Antigravity. Without that setting, write `/vet auto agy`. The Agy backend defaults to the newest model of the registry's Agy reviewer family that the account lists (see [Antigravity models](https://antigravity.google/docs/models/)), at the registry's effort tier. An account that lists no member of that family falls back to the registry's fallback family. `gemini` and `antigravity` remain accepted aliases.
+The default channel is **Terminal-relay**. You take the prepared prompt to the reviewer. To launch an authenticated CLI automatically, add `auto` for one review or set `IMPLEMENT_REVIEW_DEFAULT_CHANNEL=auto` in your own environment. The examples below use the Claude Code command spelling. In Codex, replace `/vet` with `$implement-review` and keep the arguments.
 
-The Claude, Codex, and Agy reviewers take their model and effort from the registry, `user/agent-models.json` (see the `agent-models` skill). A review follows the interactive session's effort by default; the dispatchers keep no floor of their own, and a Claude review no longer passes a fixed top effort. Each of their dispatchers writes `<state-dir>/review-model` with the model and effort it requested next to what the CLI reported, and prints `MODEL-MISMATCH` when a reported value differs or `MODEL-UNVERIFIED` when the run could not be read back in full. Bootstrap runs `agent_models.py sync` to write the interactive Codex and Agy values into their own configs (`AGENT_MODELS_SYNC=off` skips it).
-
-Reviewer choice does not reduce validation capability. Codex, Agy, and headless Claude all run unattended with access to shell commands, tests, experiments, and necessary network verification. Agy and Claude use disposable staged snapshots when export succeeds, so verification may create generated artifacts without polluting the source checkout. The shared review contract still forbids commit, push, publication, external-system mutation, and destructive cleanup.
-
-| Invocation | Reviewer | Review file |
+| Request | With Claude Code leading | With Codex leading |
 |---|---|---|
-| `/vet` without a configured reviewer | Claude Code when Codex leads, otherwise Codex | `Review-Claude-Code.md` or `Review-Codex.md` |
-| `/vet agy` | The newest model of the registry's Agy reviewer family, through Antigravity | `Review-Antigravity.md` |
-| `/vet claude` | Headless Claude Code, subject to the self-review guard | `Review-Claude-Code.md` |
+| `/vet auto` with no reviewer preference | Codex | Claude Code |
+| `/vet auto agy` | Gemini via Antigravity | Gemini via Antigravity |
+| `/vet auto grok` | Grok | Grok |
+| `/vet auto both` | Codex and Agy | Claude Code and Agy |
+| `/vet auto all` | Codex, Agy and Grok | Claude Code, Agy and Grok |
+
+Set `IMPLEMENT_REVIEW_DEFAULT_REVIEWER` to change the reviewer preference. An explicit reviewer choice takes precedence. The coordinator still excludes itself. Grok requires an explicit selection such as `grok` or `all` and never enters the automatic fallback queue.
+
+!!! warning "Check the scope before automatic review"
+
+    Automated reviewers can run shell commands and tests without interactive approval. Claude Code, Agy and Grok normally work from an export of the entire Git index. Check all staged paths, including unrelated edits. The Codex reviewer works in the checkout. A disposable snapshot keeps ordinary build files separate but does not restrict access to the machine. Include only material you can share with each reviewer.
+
+Reviewer reports use `Review-Claude-Code.md`, `Review-Codex.md`, `Review-Antigravity.md` and `Review-Grok.md`. Each automated dispatcher records the requested model and effort from the [model registry](agent-models.md) or explicit override alongside any values reported by the CLI. See the [Agy backend](references/agy-backend.md) for family selection and fallback.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#fdf5f6', 'primaryBorderColor': '#8b2635', 'primaryTextColor': '#1a1a1a', 'lineColor': '#8b2635'}}}%%
-flowchart LR
-    A([you: &quot;/vet&quot; or &quot;/vet agy&quot;]) --> B[Coordinator stages<br/>the diff]
-    B --> C{Reviewer token}
-    C -->|default| P{Codex leads?}
-    P -->|yes| OT
-    P -->|no| CX[Codex]
-    C -->|agy| AG[Gemini via<br/>Antigravity]
-    C -->|claude| OT[Headless<br/>Claude Code]
-    CX --> D[/Review file<br/>High / Med / Low/]
-    AG --> D
-    OT --> D
-    D --> H{Auto-terminal?}
-    H -->|yes| I[Phase 2.0 health-check]
-    H -->|no| J[Phase 2.1 intake]
-    I --> J
-    J --> K[Phase 2.5 verify<br/>eligible factual claims]
-    K --> E[Coordinator applies<br/>fixes, re-stages]
-    E --> F{clean?}
-    F -->|no, loop| C
-    F -->|yes| G([merged])
+flowchart TD
+    A[Plan or staged changes] --> B{Channel}
+    B -->|Terminal-relay| C[Relay the prompt]
+    B -->|Auto-terminal| D[Dispatch and check each report]
+    C --> E[Compare findings and verify claims]
+    D --> E
+    E --> F{Actionable findings?}
+    F -->|Yes| G[Revise and review again]
+    G --> B
+    F -->|No| H[Summarize results and open decisions]
 ```
 
-Phase 2.5 covers checkable High-priority findings, checkable Medium findings from Auto-terminal embedded-diff retry, and user-requested checks on Medium / Low findings.
-
-See [Example reviews](references/example-reviews/example-code-phased.md) for complete worked examples across code, paper, and proposal lenses.
+The coordinator selects criteria for code, papers, proposals or general work. A review can stop with documented deferrals. Completing a review does not authorize publication. See the [example reviews](references/example-reviews/example-code-phased.md) and [health checks](references/health-check.md).
 
 {%
    include-markdown "../../skills/implement-review/SKILL.md"

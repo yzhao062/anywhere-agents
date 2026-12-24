@@ -8,7 +8,7 @@
 
     ---
 
-    Claude Code and Codex can review each other’s work. Choose reviewers explicitly or set a user default.
+    Get a second opinion on a plan or staged changes. Claude Code and Codex review each other by default. Add Agy or Grok explicitly.
 
     [:octicons-arrow-right-24: Deep docs](implement-review.md)
 
@@ -40,7 +40,7 @@
 
     ---
 
-    With personal opt-in, Codex pairs Agy with headless Claude and Claude Code pairs Agy with headless Codex. The primary can add native helpers for independent work. Without opt-in, bare `/prun` uses Agy alone.
+    Divide independent work among authorized workers. Select accounts by name or use the defaults. Only the coordinator integrates results.
 
     [:octicons-arrow-right-24: Deep docs](prun.md)
 
@@ -64,13 +64,13 @@
 
     ---
 
-    Show, check, and change the model and effort every agent role runs on, through one registry that dispatchers and bootstrap read. It reads back what each CLI actually ran on.
+    Check model and effort settings against a shared registry, then compare them with what each CLI reports.
 
     [:octicons-arrow-right-24: Deep docs](agent-models.md)
 
 </div>
 
-## Skill lookup order
+## Skill Lookup Order
 
 When a skill is invoked, the agent looks for its `SKILL.md` in this order:
 
@@ -81,7 +81,7 @@ When a skill is invoked, the agent looks for its `SKILL.md` in this order:
 
 The router follows the same lookup order.
 
-## Adding your own skill
+## Adding Your Own Skill
 
 In a fork of `anywhere-agents`:
 

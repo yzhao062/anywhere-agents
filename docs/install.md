@@ -1,232 +1,163 @@
 # Install
 
-Every install path does the same thing: install `anywhere-agents` and run the bare command in the current directory. As of v0.6.0, bare `anywhere-agents` is the canonical apply command — one verb that bootstraps the project, deploys declared state, applies prompt-policy drift on mutable refs, and regenerates `CLAUDE.md` / `agents/codex.md`. The command is idempotent — safe to run every session even if `.agent-config/` already exists.
+**One harness for Claude Code and Codex.**
 
-```mermaid
-flowchart LR
-    A[You run<br/>install command] --> B[Download<br/>bootstrap.sh / .ps1]
-    B --> C[Fetch upstream<br/>AGENTS.md]
-    C --> D[Sparse-clone<br/>skills/ .claude/ scripts/ user/]
-    D --> E[Copy skill pointers<br/>to .claude/commands/]
-    E --> F[Merge shared<br/>settings into project]
-    F --> G[Install guard.py +<br/>statusline.py + agent-quota.py]
-    G --> H[Merge user settings<br/>into ~/.claude/]
-    H --> I[Add .agent-config/<br/>to .gitignore]
-    I --> J[Done — agent<br/>reads AGENTS.md]
+!!! warning "Highly personalized"
+    Yue Zhao ships the rules, permissions, model choices and review workflow he uses. Bootstrap rewrites the project’s `AGENTS.md` and changes settings in your home directory, even in a test repository. The [Claude Code user settings](https://github.com/yzhao062/anywhere-agents/blob/main/user/settings.json) include `Bash(*)` and `PowerShell(*)` allow rules. Read [what changes](#what-the-bootstrap-does) before applying them. The configured advisor and automated reviewers can use extra quota or credits. To try the full setup in isolation, use a disposable user account or virtual machine.
 
-    classDef step fill:#fff,stroke:#8b2635,stroke-width:1.5px,color:#8b2635;
-    class A,B,C,D,E,F,G,H,I,J step;
+Either agent can lead the work. Install and sign in to the one you use separately. Run `anywhere-agents` from the project you want to configure.
+
+## Preview First
+
+With [pipx](https://pipx.pypa.io/) installed, run this from the project root.
+
+```bash
+pipx run anywhere-agents --dry-run
 ```
+
+The package runner may download the CLI. In preview mode, the CLI prints the bootstrap URL, destination and command without downloading or running the script. This preview does not compute a file diff. Both package launchers fetch the [bootstrap script](https://github.com/yzhao062/anywhere-agents/tree/main/bootstrap) from `main` when you apply. Pinning the launcher version alone leaves that script free to change.
+
+Save existing instructions, settings and hooks before the first run, including ignored files and user settings. Move any project rules you want to keep from `AGENTS.md` into `AGENTS.local.md`. Keep project-specific Claude Code settings in `.claude/settings.local.json`. The [file reference](agents-md.md#which-files-each-agent-discovers) explains which overrides agents read automatically.
+
+## Prerequisites
+
+Use Git 2.25 or newer, network access to the selected sources, and a Python interpreter with PyYAML for pack composition. The Python package requires Python 3.9 or newer and depends on PyYAML 6 or newer. Python 3.11 or newer also lets the model sync step validate Codex TOML edits.
+
+The shell script discovers Python separately from pipx. Set `ANYWHERE_AGENTS_PYTHON` to the absolute path of the interpreter you want it to use. If that interpreter lacks PyYAML, bootstrap tries a user-level pip install. A failed setup can leave a partial refresh. Check the [run report](#verify-the-installation).
+
+Use Bash on macOS and Linux. On Windows, both launchers support PowerShell. The Python CLI also selects Bash when it detects Git Bash. Choose **one** installation path below.
 
 ## PyPI
 
-Zero-install with pipx:
+Use the Python CLI for ongoing work, pack management and cleanup. Installing the launcher with pipx gives it its own environment. Run the second command to apply the harness to the current project.
 
 ```bash
-pipx run anywhere-agents
-```
-
-`pipx` handles the isolated environment; re-runs always fetch the latest version. Install `pipx` itself via [pipx.pypa.io](https://pipx.pypa.io/).
-
-Two-step alternative:
-
-```bash
-pip install anywhere-agents
+pipx install anywhere-agents
 anywhere-agents
 ```
 
+For a single run, use `pipx run anywhere-agents`. You can also install with `uv tool install anywhere-agents` or use `pip install anywhere-agents` in a virtual environment. The Python CLI follows bootstrap with a pass that reconciles user pack choices with this project. That pass can write `agent-config.yaml` and use the composer bundled in the installed Python package.
+
 ## npm
 
-Zero-install with npx:
+With Node.js 14 or newer, preview from the project root.
+
+```bash
+npx anywhere-agents --dry-run
+```
+
+After reviewing the defaults, apply them with the same launcher.
 
 ```bash
 npx anywhere-agents
 ```
 
-Requires Node 14+.
+Alternatively, install the launcher once with `npm install -g anywhere-agents`. It runs the shell bootstrap directly. The `pack` and `uninstall` subcommands need the Python CLI. Both packages install an executable named `anywhere-agents`. Use `pipx run anywhere-agents pack verify` to select the Python CLI explicitly.
 
-Global install alternative:
+## Raw Shell
+
+If you prefer to inspect the script locally, download it first. Read the saved file before running the last line. These commands run the bootstrap step alone. Use them in a consumer project, never in the source checkout of `anywhere-agents`.
+
+**Using a fork?** Replace `yzhao062/anywhere-agents` in the download URL with your fork’s `OWNER/REPO` and pass that same name to the script on the first run. Changing the download URL alone leaves the default upstream unchanged. Replace the last line below with `bash .agent-config/bootstrap.sh OWNER/REPO` or, in PowerShell, `& .\.agent-config\bootstrap.ps1 OWNER/REPO`. Check `.agent-config/upstream` after the fetch.
+
+=== "macOS / Linux"
+
+    ```bash
+    mkdir -p .agent-config
+    curl -fsSL https://raw.githubusercontent.com/yzhao062/anywhere-agents/main/bootstrap/bootstrap.sh -o .agent-config/bootstrap.sh
+    bash .agent-config/bootstrap.sh
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    New-Item -ItemType Directory -Force -Path .agent-config | Out-Null
+    Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/yzhao062/anywhere-agents/main/bootstrap/bootstrap.ps1 -OutFile .agent-config/bootstrap.ps1
+    & .\.agent-config\bootstrap.ps1
+    ```
+
+## What the Bootstrap Does
+
+### Project Files
+
+Bootstrap fetches a sparse checkout into `.agent-config/repo/`. It combines shared instructions with selected rule packs in `AGENTS.md`, then generates `CLAUDE.md` and `agents/codex.md`. Hand-written copies of the latter two survive a refresh if they lack the generated-file header. An existing `AGENTS.md` does **not** have that protection.
+
+The default packs supply `agent-style` writing rules and `aa-core-skills` workflows. Bootstrap deploys skills in `.claude/skills/`, refreshes same-named command pointers in `.claude/commands/` and merges [project settings](https://github.com/yzhao062/anywhere-agents/blob/main/.claude/settings.json). The composer links eligible skills into `.agents/skills/` on macOS and Linux. Windows users can still follow the paths in the [skills reference](skills/index.md#skill-lookup-order).
+
+Bootstrap updates `.gitignore` and normally seeds `todo/README.md` if absent. Files already tracked by Git stay tracked. See [Consumer Repo Layout](agents-md.md#consumer-repo-layout) for the file tree.
+
+### User Settings and Permissions
+
+The following changes can affect other repositories on the same machine. Check the defaults you want to keep before the next refresh.
+
+| Scope | What to review |
+|---|---|
+| Claude Code | Bootstrap merges `~/.claude/settings.json`, installs guard and session hooks in `~/.claude/hooks/`, and installs status line and quota scripts. The merge can replace hook lists, add shell grants and retire older approval entries for local Git operations and recursive deletion. Compare your previous hooks and permissions with the result. |
+| Models | The [registry](https://github.com/yzhao062/anywhere-agents/blob/main/user/agent-models.json) sets the model and effort for each role. Claude Code receives its settings through the merge. Where the corresponding homes exist, bootstrap also attempts to sync interactive settings in `~/.codex/config.toml` and `~/.gemini/antigravity-cli/settings.json`. Set `AGENT_MODELS_SYNC=off` in the environment to skip these last two writes. Claude Code settings and hooks still apply. |
+| Claude Code advisor | The default advisor can read the conversation and use additional quota or credits. To disable it persistently, set `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` in the `env` block of `~/.claude/settings.json`. Bootstrap can restore the advisor after `/advisor off`. |
+| Codex hooks | The Bash bootstrap registers the guard in an existing Codex home when Python is available. Inspect the command before choosing Trust in Codex. PowerShell bootstrap does not register that hook. Codex relies on chat approval where Claude Code can show a hook approval prompt. |
+| CLI updates | Bootstrap can update a global npm install of Codex and an existing Grok CLI. Set `ANYWHERE_AGENTS_CODEX_AUTO_UPDATE=off` or `ANYWHERE_AGENTS_GROK_AUTO_UPDATE=off` in the environment to skip the respective updater. Bootstrap can reset a legacy `autoUpdates: false` in `~/.claude.json`. Use `DISABLE_AUTOUPDATER=1` for Claude Code. |
+
+See the [guard rules](guard-hook.md), [model commands](skills/agent-models.md) and [settings merge](agents-md.md#settings-merge-user-level-files-and-the-ledger) for details. Automatic review and worker commands can run tools without interactive prompts. Read the [review](skills/implement-review.md) and [parallel work](skills/prun.md) instructions before enabling them on private material.
+
+## Verify the Installation
+
+Open `.agent-config/last-run.json`. Check that the timestamp matches this run, `completed` is true, and `last_phase` is `finalize`. Review the step results and warnings. The report covers the shell bootstrap. Check the Python CLI’s final output too, since its later reconciliation can change the result.
+
+Inspect the generated rules and user settings. In a Git repository, `git status --short` shows tracked changes and untracked files but omits ignored paths by default. Start a fresh session and ask the agent which local rules and skills it found. The [session banner](session-banner.md) can flag version and configuration problems.
+
+With the Python CLI, audit the selected packs.
 
 ```bash
-npm install -g anywhere-agents
-anywhere-agents
+anywhere-agents pack verify
 ```
 
-## Raw shell
+On a fresh default installation, look for `agent-style` and `aa-core-skills`. The command `anywhere-agents pack list` shows user selections and can be empty even when both defaults are deployed.
 
-No package manager required. These are the commands the PyPI and npm packages delegate to internally.
+The verification step leaves deployed files alone. It can contact remotes for mutable refs and record the latest known revisions in `.agent-config/pack-lock.json`.
 
-### macOS / Linux
+## Customize Packs
 
-```bash
-mkdir -p .agent-config
-curl -sfL https://raw.githubusercontent.com/yzhao062/anywhere-agents/main/bootstrap/bootstrap.sh -o .agent-config/bootstrap.sh
-bash .agent-config/bootstrap.sh
-```
+Use `packs:` in `agent-config.yaml` for project choices and `agent-config.local.yaml` for machine-specific choices. A rule pack contributes text to the instructions. An active pack can install skills, commands, hooks or permissions. Review its source before adding it.
 
-### Windows (PowerShell)
+The Python CLI’s `pack add` records the selection in user configuration. In a bootstrapped project it also updates the project manifest and deploys the pack. Without `--pack`, a repository with several packs can install all of them. Use `--ref` to select a revision. See the [pack guide](rule-pack-composition.md) for the manifest and selection rules.
 
-```powershell
-New-Item -ItemType Directory -Force -Path .agent-config | Out-Null
-Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/yzhao062/anywhere-agents/main/bootstrap/bootstrap.ps1 -OutFile .agent-config/bootstrap.ps1
-& .\.agent-config\bootstrap.ps1
-```
-
-## What the bootstrap does
-
-1. Fetches the latest `AGENTS.md` from upstream and copies it into the project root (also `.agent-config/AGENTS.md` as the cached source).
-2. Sparse-clones `skills/`, `.claude/commands/`, `.claude/settings.json`, `scripts/guard.py`, `scripts/statusline.py`, `scripts/agent-quota.py`, `scripts/agent_models.py`, `user/agent-models.json`, and `user/settings.json` into `.agent-config/repo/`.
-3. Copies shared `.claude/commands/*.md` into the project's `.claude/commands/`. Non-destructive — does not delete unrelated local pointer files.
-4. Merges shared `.claude/settings.json` keys into the project's copy. Project-only keys are preserved.
-5. Installs `scripts/guard.py` into `~/.claude/hooks/`, installs `scripts/statusline.py` and `scripts/agent-quota.py` under `~/.claude/`, then merges `user/settings.json` into `~/.claude/settings.json`. The merge carries hook wiring, the statusLine command, the model and effort keys (`model`, `effortLevel`, and the `env` entries `CLAUDE_CODE_EFFORT_LEVEL` and `CLAUDE_CODE_SUBAGENT_MODEL`, whose values come from the registry `user/agent-models.json`), `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=65`, and user-level permissions.
-6. Runs `scripts/agent_models.py sync`, which writes the registry's interactive Codex values into `~/.codex/config.toml` and its interactive Agy value into the Antigravity settings. It leaves a tool that is not installed alone, and `AGENT_MODELS_SYNC=off` skips the step.
-7. Appends `.agent-config/` to the project's `.gitignore` if not already present.
-
-## Pack manifest schema (v0.6.0)
-
-Pack manifests declare passive entries (raw text injected into `AGENTS.md`) and active entries (skill files, hooks, permission rules, command pointers). v0.6.0 restores a parse-time check on the `update_policy:` field of active entries.
-
-`update_policy:` accepts three values:
-
-- `auto` — silent refresh on resolved-commit change. Allowed only on **passive** entries, where the wheel can pin the bundled ref and the content is plain text.
-- `prompt` — apply by default with a stderr summary line on resolved-commit change. Allowed on both passive and active entries; this is the safe default for active code from third-party packs.
-- `locked` — fail-closed on any drift. Allowed on both passive and active entries.
-
-Active entries with `update_policy: auto` are rejected at parse with an error like:
-
-```
-pack 'foo': active entry at files[].to '.claude/skills/foo/' uses 'update_policy: auto'; rewrite to 'prompt' for default-apply behavior or 'locked' for fail-closed
-```
-
-The error names the offending pack, the `files[].to` path of the active entry, the policy literal, and the required rewrite. v0.5.0 silently dropped this check; v0.6.0 restores it. The trust-model rationale (silent install of arbitrary code from a mutable ref is the supply-chain risk `prompt` was designed to gate) has stood since the v0.4.0 manifest contract; see `pack-architecture.md` line 208.
-
-## Same-ref source-path migration
-
-Consumers pinned to `agent-style v0.3.2` whose `.agent-config/pack-lock.json` records `source_path: docs/rule-pack.md` will see the lock auto-migrate to `source_path: docs/rule-pack-compact.md` on the next bare `anywhere-agents` run. The composer detects the path mismatch against the lock for the same `requested_ref`, routes through the drift-and-migrate flow, and rewrites the deployed `AGENTS.md` body to the compact source. This honors the v0.5.7 § Compatibility commitment that consumers requiring same-ref source-path switching should stay on aa v0.5.6 until v0.6.0.
-
-The migration prints a stderr summary line of the form:
-
-```
-migrated 1 path for agent-style @ v0.3.2: docs/rule-pack.md -> docs/rule-pack-compact.md
-```
-
-Consumers who want to keep the old full-body source must set an explicit override in `agent-config.yaml` (a `passive.files[].from: docs/rule-pack.md` block, or `update_policy: locked`); the BC-guard refinement in v0.6.0 preserves any entry with positive shape signals (`passive` / `active` keys, or `ref` / `update_policy` deviating from the bundled default).
-
-## Prerequisites
-
-- **`git >= 2.25`**: required for the sparse clone the bootstrap performs (`git clone --filter=blob:none --sparse`). `--sparse` is the Git 2.25 floor (2020-01-13); `--filter=blob:none` is the older partial-clone option (Git 2.19+). Bootstrap detects older git up front and exits with a platform-specific install line (macOS: `brew install git`; Debian / Ubuntu: `sudo apt update && sudo apt install -y git`; Windows: `https://git-scm.com/download/win`). Windows users: Git for Windows also provides `bash`, which both bootstrap paths benefit from. Unparseable `git --version` strings default-pass with a stderr warning so unusual distro suffixes do not block modern systems.
-- **Python 3.x** — required for the settings merge step (stdlib only, any recent version). If unavailable, bootstrap continues without merge.
-- **Claude Code** or **Codex** — the agents that consume this config. See [Installing the agents](#installing-the-agents) below.
-- **`pipx`** or **`npx`** — required only for the package-manager install paths, not for raw shell.
+| Update policy | Behavior when the selected revision changes |
+|---|---|
+| `auto` | Refresh silently. Only passive entries allow this policy. |
+| `prompt` | Report and apply by default. The name does not guarantee a confirmation prompt. |
+| `locked` | Stop on drift. |
 
 ## Installing the Agents
 
+Install [Claude Code](https://code.claude.com/docs/en/setup) or [Codex](https://developers.openai.com/codex/cli/) with its own installer. The harness does not provide accounts or credentials.
+
 ### Claude Code
 
-Prefer the native installer, which updates itself in the background; the npm and winget packages do not.
-
-```bash
-# macOS / Linux
-curl -fsSL https://claude.ai/install.sh | bash
-```
-
-```powershell
-# Windows (PowerShell, no admin; needs Git for Windows)
-irm https://claude.ai/install.ps1 | iex
-```
-
-Migrating from a package manager: run `npm uninstall -g @anthropic-ai/claude-code` or `winget uninstall Anthropic.ClaudeCode` first, then the native installer. Inside Claude Code, `/config` sets the release channel (`latest` or `stable`). `claude doctor` inspects the updater and `claude update` forces an immediate check. To disable auto-update, set `DISABLE_AUTOUPDATER=1` in the environment or add `"env": {"DISABLE_AUTOUPDATER": "1"}` to `~/.claude/settings.json`; the environment variable takes precedence over every other flag. The session banner reads the same signals to report `auto-update: on` or `off`.
-
-**Model and effort level.** The registry (`user/agent-models.json`, see the `agent-models` skill) names the model and effort of every agent role, and `scripts/agent_models.py render` keeps the matching keys of the shared `user/settings.json` equal to it. Bootstrap merges those keys, including `CLAUDE_CODE_EFFORT_LEVEL` in the `env` block, into `~/.claude/settings.json`, so one bootstrap run on any consuming project lands the user-level default. A managed cap applies first. The `CLAUDE_CODE_EFFORT_LEVEL` environment variable then outranks `--effort` at launch and `/effort` inside a session, where the slash command warns that the variable is overriding the live effort. Without the variable, `--effort <level>` at launch lasts one session, `/effort <level>` saves the level for the current model, and `/effort max` lasts one session. When nothing is chosen, Claude checks settings files in precedence order, and the first file with an applicable level decides. Within one file, the level saved for the model wins over a top-level `effortLevel`. With no applicable level, Claude uses the model's own default, which differs by model. A top-level `effortLevel` in user settings does not apply to Opus 5.5 or later models; one in project, local, or managed settings does.
-
-Claude reviews dispatched by `/vet` skip user settings, and the dispatcher passes the reviewer model and effort from the registry through `--model` and `--effort` and sets `CLAUDE_CODE_EFFORT_LEVEL` in the child environment to the same effort, so a variable inherited from a Claude parent cannot change the review. Bootstrap rewrites the user-level value on every run, and a session reads it once at start, so a running session keeps its old effort until it restarts. To keep one repository at a different level, set the variable in that repository's `.claude/settings.local.json` `env` block, which outranks user settings.
-
-The variable is the only persistent form of `max`. As of Claude Code v2.1.111 the `/effort` slider exposes `low`, `medium`, `high`, `xhigh`, and `max`, while the persisted `effortLevel` accepts the first four (v2.1.111 added `xhigh`). Selecting `max` through the slider therefore silently does not persist. Bootstrap uses the variable for the registry's level as well, because a top-level `effortLevel` in user settings does not apply to Opus 5.5 or later. To set the variable by hand, take the level from `python3 .agent-config/repo/scripts/agent_models.py resolve --family claude --role interactive --field effort` and put it in place of `<level>`:
-
-```bash
-# macOS / Linux: add to the env block of ~/.claude/settings.json
-python3 - <<'EOF'
-import json, pathlib
-p = pathlib.Path.home() / ".claude" / "settings.json"
-data = json.loads(p.read_text()) if p.exists() else {}
-data.setdefault("env", {})["CLAUDE_CODE_EFFORT_LEVEL"] = "<level>"
-p.write_text(json.dumps(data, indent=2) + "\n")
-EOF
-```
-
-```powershell
-# Windows (PowerShell): the same edit
-$p = Join-Path $env:USERPROFILE ".claude\settings.json"
-$data = if (Test-Path $p) { Get-Content $p -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
-if (-not $data.env) { $data | Add-Member -NotePropertyName env -NotePropertyValue ([pscustomobject]@{}) }
-$data.env | Add-Member -NotePropertyName CLAUDE_CODE_EFFORT_LEVEL -NotePropertyValue "<level>" -Force
-# WriteAllText with an explicit encoding: Set-Content -Encoding utf8 writes a
-# byte-order mark on Windows PowerShell 5.1, which a strict JSON reader rejects.
-[System.IO.File]::WriteAllText($p, ($data | ConvertTo-Json -Depth 10) + "`n", [System.Text.UTF8Encoding]::new($false))
-```
-
-**Auto-compaction.** The same `env` block carries `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=65`, which starts auto-compaction at 65% of the auto-compact window. A 1M-context model tunes that window to about 967K tokens, so compaction starts near 629K. Claude Code re-sends the whole conversation on every request, so a lower threshold keeps requests smaller on average. The variable only lowers the threshold; `/autocompact <tokens>` sets an absolute window per user instead.
-
-**Subagent model.** `CLAUDE_CODE_SUBAGENT_MODEL` runs the general-purpose subagent, teammates, and workflow agents on the registry's Claude worker model when nothing else assigns them one. On Claude Code v2.1.251 or later, a model Claude passes when it spawns an agent still wins, as does a `model` field in the agent's definition. A hard task can therefore still ask for a different model, and an agent that acts as a reviewer passes the registry's reviewer model in the call. Earlier versions let the variable override both. The built-in Explore and Plan subagents keep their own model selection, and forks keep the main conversation's model. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` (v2.1.257 or later) would move Explore and Plan too.
+Prefer the native installer. Use `claude doctor` to inspect the installation and `claude update` to check for updates. The `SessionStart` hook refreshes configured projects. Restart the session to pick up changes to `CLAUDE_CODE_EFFORT_LEVEL`, which takes precedence over interactive effort choices. See the [model registry guide](skills/agent-models.md) for worker and advisor settings.
 
 ### Codex
 
-`npm install -g @openai/codex@latest` installs or updates the CLI; each model generation has a CLI floor, and the session banner flags a CLI below the floor of the configured model. The recommended `~/.codex/config.toml`, including the `project_doc_max_bytes` budget that a composed `AGENTS.md` needs, is on the [Codex](codex.md) page.
+Codex reads `AGENTS.md` and follows its bootstrap instructions. The installed guard does not run a session-start refresh. Set `project_doc_max_bytes = 262144` at the top level of `~/.codex/config.toml` so composed rules fit. The model sync does not set this budget. See [Codex](codex.md) for configuration, skill discovery and hook trust.
 
 ## Updating
 
-Every new session runs bootstrap automatically and picks up upstream changes. To force a mid-session refresh:
-
-```bash
-# macOS / Linux
-bash .agent-config/bootstrap.sh
-
-# Windows (PowerShell)
-& .\.agent-config\bootstrap.ps1
-```
+Rerun `anywhere-agents` at the project root for a manual refresh. With pipx, use `pipx upgrade anywhere-agents` to update the Python launcher and its bundled composer. To run a previously downloaded script directly, use `bash .agent-config/bootstrap.sh` or `& .\.agent-config\bootstrap.ps1` in PowerShell. The script fetches the configured upstream. Near the end of a refresh, bootstrap copies both scripts from that checkout for the next run.
 
 ## Uninstalling
 
-Bootstrap is idempotent and non-destructive — there is no system-wide install state beyond what `pipx` / `npm` put in their own prefixes. To remove:
+Back up any local edits. Before deleting `.agent-config/`, run the Python CLI in the project root. It needs the uninstall code and ownership records in that directory.
 
-1. Delete `.agent-config/` in the project root.
-2. Remove `.agent-config/` from the project's `.gitignore` if desired.
-3. Revert `.claude/settings.json` if desired.
-4. Optionally remove `~/.claude/hooks/guard.py` and the user-level settings that were merged in from `user/settings.json`.
+```bash
+anywhere-agents uninstall --all
+```
+
+The command removes recorded pack outputs where their contents still match and releases the project’s share of user-level files. It can leave modified outputs in place and report drift. A partial cleanup can leave merged permissions in settings. Check the reported paths before continuing.
+
+**Pack cleanup does not restore the previous machine configuration.** Compare your backups against project rules, settings, command pointers, hooks, model settings and ignore entries. Preserve files that other projects still need. Retire the bootstrap instructions and project cache if you are leaving the harness, since another refresh can reinstall declared packs. Remove the launcher separately with `pipx uninstall anywhere-agents` or `npm uninstall -g anywhere-agents`, according to how you installed it.
 
 ## Troubleshooting
 
-!!! note "Python discovery fails on Windows"
-    `python` in PATH may resolve to the Microsoft Store shim, not a real interpreter. Try `py -3` or install a real Python (Miniforge / python.org / pyenv-win). Bootstrap will also continue without Python, skipping only the settings merge step.
-
-!!! note "Permission denied on `curl -sfL` (macOS / Linux)"
-    The `-sfL` flags cause `curl` to fail silently on HTTP errors. If the URL redirects, check your internet connection and try again with `-v` to see the actual error.
-
-!!! note "PowerShell execution policy blocks `.ps1`"
-    Run once in the current session only:
-    ```powershell
-    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-    ```
-    Or run `bootstrap.ps1` with an explicit bypass:
-    ```powershell
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\.agent-config\bootstrap.ps1
-    ```
-
-!!! note "Hook deny on writing-style or compound-cd guard (v0.7.0)"
-    The user-level `guard.py` hook denies banned AI-tell words on prose writes (writing-style guard) and `cd <path> && <cmd>` Bash chains (compound-cd guard). Each deny message embeds a `Suggested rewrite:` line so the agent can reroute in one model turn; that is the intended path. When the deny is itself in meta-discussion context (a style-guide document that legitimately quotes banned words, or a CHANGELOG entry citing a banned word as an example), set the per-guard escape env in `~/.claude/settings.json` under `"env"`:
-
-    | Env var | Disables |
-    |---|---|
-    | `AGENT_STYLE_HOOK=off` | Writing-style guard and its agent-style advisory |
-    | `AGENT_COMPOUND_CD_HOOK=off` | Compound-cd guard only |
-    | `AGENT_CONFIG_GATES=off` | Legacy blanket: writing-style + session banner |
-
-    **Push and publish approval is NOT bypassable.** In Claude Code, no env var disables the `ask` prompt on `git push`, `gh pr create`, `gh pr merge`, `gh pr close`, `gh release create`, `gh repo delete`, `npm publish`, `twine upload`, or the disk-wipe tools `dd`, `mkfs`, and `shred`. Those guards have no agent-side reroute; human approval is the contract. Local steps such as `git commit` and `rm -rf` do not ask.
-
-    Example deny output:
-
-    ```text
-    Writing-style: banned AI-tell words detected in /tmp/notes.md: pivotal.
-    Suggested rewrite: `pivotal` -> key, central.
-    Per AGENTS.md Writing Defaults, revise without these terms ...
-    ```
+- **Python cannot import YAML.** Check the interpreter selected by `ANYWHERE_AGENTS_PYTHON`. On Windows, `py -3` can help locate an interpreter when `python` resolves to the Store shim. An incomplete refresh can preserve the previous composed rules. Fix the dependency and rerun before relying on the generated files.
+- **The script download fails.** Check the URL from `--dry-run` and your access to GitHub. In PowerShell, follow your organization’s script execution policy.
+- **A hook blocks an edit.** Read the suggested rewrite. The [guard guide](guard-hook.md#escape-hatches) explains per-rule controls and the distinction between a denied command and a request for approval.
