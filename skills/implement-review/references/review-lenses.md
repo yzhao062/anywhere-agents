@@ -83,7 +83,7 @@ Full lenses cover all criteria for a content type. Two kinds of narrower lens ar
 - **Focused sub-lenses** select a subset of the parent lens criteria. Use them when the change is narrow (e.g., formatting only, tests only) or when the full lens produces too much generic feedback.
 - **Agency-specific lenses** replace the generic proposal lens with the evaluation framework for a known agency. They are complete lenses, not subsets.
 
-If unsure which to use, use the full parent lens and add an "additional focus" to the review prompt.
+If no sub-lens fits, use the full parent lens. Follow Phase 1a for proposals and Phase 1b for optional focus.
 
 ### Focused sub-lenses
 

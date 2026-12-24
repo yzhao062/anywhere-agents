@@ -59,7 +59,7 @@ When the router dispatches to `implement-review`, it also selects a review lens.
 |---|---|---|
 | `.py`, `.js`, `.ts`, `.go`, `.rs`, code files | Code | Google eng-practices, Microsoft Engineering Fundamentals |
 | `.tex`/`.bib` in paper directory | Paper | NeurIPS, ICLR, ICML, ACL review guidelines |
-| `.tex`/`.bib`/`.md` in proposal directory | Proposal | NSF Merit Review or NIH Simplified Peer Review (ask user which agency) |
+| `.tex`/`.bib`/`.md` in proposal directory | Proposal | Follow `implement-review` Phase 1a for agency or common proposal criteria |
 | Mixed or unclear | General | Completeness, correctness, consistency, clarity |
 
 See `implement-review/references/review-lenses.md` for full lens definitions.

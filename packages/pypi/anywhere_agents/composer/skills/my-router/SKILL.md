@@ -58,7 +58,7 @@ Some projects declare their type in `AGENTS.local.md` or via directory naming co
 1. **Local-first override**: before dispatching, scan `skills/` (project-local) for any skill that is a more specific variant of the matched skill. If a local variant exists, use it instead of any pack-deployed or bootstrapped copy.
 2. **If a prompt keyword matches** → invoke that skill.
 3. **If file context matches but prompt is vague** (e.g., "help me with this") → state the detected context and proposed skill, ask the user to confirm before proceeding.
-4. **If multiple skills could apply** → state the candidates and ask the user to choose.
+4. **If multiple skills could apply** → for a review, use `implement-review` and its Phase 1a for lens selection. Use applicable domain skills as supplementary criteria. For other tasks, state the candidates and ask the user to choose.
 5. **If nothing matches** → fall through to superpowers or general agent behavior. Do not force a skill where none fits.
 
 ## Skill Lookup Order
