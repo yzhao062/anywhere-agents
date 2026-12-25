@@ -79,6 +79,9 @@ markdown_extensions:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
+hooks:
+  - scripts/mkdocs_figures.py
+
 plugins:
   - search
   - include-markdown:
@@ -132,6 +135,7 @@ nav:
       - Proposal figures: skills/references/proposal-figures.md
       - Proposal style exemplars: skills/references/proposal-style-exemplars.md
       - Default palette: skills/references/default-palette.md
+      - Symbols and illustrations: skills/references/visual-library.md
       - Space efficiency: skills/references/space-efficiency.md
       - Mechanism figures: skills/references/mechanism-figures.md
       - Position and concept figures: skills/references/position-and-concept-figures.md

@@ -18,7 +18,6 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator
 from matplotlib.transforms import Affine2D
 
 HERE = Path(__file__).resolve().parent
-PALETTE = HERE.parents[2] / "editable-figure/references/default-palette.json"
 # Family, fill and stroke in the shared legend and bar order.
 SERIES = {
     "Qwen4-Max": ("qwen", "coral", "coralStroke"),
@@ -176,9 +175,10 @@ def efficiency(colors):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--palette", type=Path, default=PALETTE)
+    parser.add_argument("--palette", type=Path)
     args = parser.parse_args()
-    colors = json.loads(args.palette.read_text())["tokens"]
+    palette = args.palette or HERE.parents[2] / "editable-figure/references/default-palette.json"
+    colors = json.loads(palette.read_text())["tokens"]
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9, "text.color": colors["ink"],
                          "axes.labelcolor": colors["ink"], "axes.titlecolor": colors["ink"],
                          "axes.spines.top": False, "axes.spines.right": False,

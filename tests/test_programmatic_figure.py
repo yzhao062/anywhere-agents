@@ -22,6 +22,21 @@ def labels(path):
 
 @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "requires Matplotlib")
 class PlotExamplesTest(unittest.TestCase):
+    def test_standalone_plots_use_explicit_palette(self):
+        for script, data, svg in (("plot.py", "score-counts.csv", "score-cutoffs.svg"),
+                                  ("ablation/plot.py", "seeds.csv", "ablation.svg")):
+            with self.subTest(script=script), tempfile.TemporaryDirectory() as tmp:
+                source = EXAMPLE.parent / script
+                out = Path(tmp)
+                builder = shutil.copy(source, out)
+                palette = json.loads(PALETTE.read_text())
+                palette["tokens"]["ink"] = "#123456"
+                custom = out / "custom.json"
+                custom.write_text(json.dumps(palette))
+                subprocess.run([sys.executable, builder, "--out", out, "--data", source.parent / data,
+                                "--palette", custom], check=True)
+                self.assertIn("#123456", (out / svg).read_text(encoding="utf-8"))
+
     def test_both_zero_counts_are_visible(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)

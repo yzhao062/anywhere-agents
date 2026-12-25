@@ -11,12 +11,13 @@ import matplotlib.pyplot as plt
 HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--data", type=Path, default=HERE / "score-counts.csv")
-parser.add_argument("--palette", type=Path, default=HERE.parents[1] / "editable-figure/references/default-palette.json")
+parser.add_argument("--palette", type=Path)
 parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
 with args.data.open() as f:
     rows = sorted((float(r["score"]), int(r["negative"]), int(r["positive"])) for r in csv.DictReader(f))
-colors = json.loads(args.palette.read_text())["tokens"]
+palette = args.palette or HERE.parents[1] / "editable-figure/references/default-palette.json"
+colors = json.loads(palette.read_text())["tokens"]
 plt.rcParams.update({"font.size": 8, "pdf.fonttype": 42, "svg.fonttype": "none",
                      "text.color": colors["ink"], "axes.labelcolor": colors["ink"],
                      "axes.edgecolor": colors["mutedText"], "xtick.color": colors["mutedText"],

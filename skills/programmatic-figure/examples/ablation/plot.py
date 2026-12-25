@@ -13,12 +13,13 @@ from matplotlib.ticker import MaxNLocator
 HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--data", type=Path, default=HERE / "seeds.csv")
-parser.add_argument("--palette", type=Path, default=HERE.parents[2] / "editable-figure/references/default-palette.json")
+parser.add_argument("--palette", type=Path)
 parser.add_argument("--out", type=Path, required=True)
 args = parser.parse_args()
 with args.data.open(newline="") as stream:
     records = list(csv.DictReader(stream))
-colors = json.loads(args.palette.read_text())["tokens"]
+palette = args.palette or HERE.parents[2] / "editable-figure/references/default-palette.json"
+colors = json.loads(palette.read_text())["tokens"]
 configs = list(dict.fromkeys(r["configuration"] for r in records))
 plt.rcParams.update({"font.size": 8, "text.color": colors["ink"], "axes.labelcolor": colors["ink"],
                      "axes.edgecolor": colors["mutedText"], "xtick.color": colors["mutedText"],
