@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Figure library · Symbols and illustrations</title>
+<style>
+* { box-sizing: border-box }
+body { margin: auto; padding: 36px 4vw 60px; max-width: 1330px; background: #f6f8f8; color: {{ink}}; font: 15px/1.5 system-ui, sans-serif }
+header { color: {{mintStroke}}; letter-spacing: .12em; font-weight: 650; font-size: 12px }
+h1 { margin: .2em 0; letter-spacing: -.035em; font-size: clamp(28px,4vw,38px) }
+h2 { font-size: 18px; margin: 30px 0 12px }
+p, small { color: {{mutedText}}; margin: 6px 0 }
+nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 22px 0 }
+input, select { font: inherit; color: inherit; accent-color: {{mintStroke}}; vertical-align: middle }
+input[type=search], select { border: 1px solid #b3c9cd; border-radius: 6px; padding: 7px; max-width: 100%; background: white }
+button { height: 22px; width: 22px; border: 2px solid white; border-radius: 50%; outline: 1px solid #b3c9cd; cursor: pointer }
+button:focus-visible { outline: 2px solid {{ink}} }
+input[type=color] { padding: 1px; border: 0; background: none; cursor: pointer }
+output { color: {{mintStroke}}; font-weight: 600 }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 10px }
+a { color: {{mintStroke}} }
+.grid a { display: flex; align-items: center; flex-direction: column; text-align: center; text-decoration: none; background: white; padding: 16px 10px; border: 1px solid #dce5e7; border-radius: 9px }
+.grid a:hover,.grid a:focus { border-color: {{mintStroke}}; box-shadow: 0 2px 5px {{ink}}10 }
+.grid [hidden] { display: none }
+img { width: 100%; height: 118px; object-fit: contain; margin-bottom: 12px }
+#symbols .grid { grid-template-columns: repeat(auto-fill,minmax(108px,1fr)) }
+svg { width: 42px; height: 42px; margin: 6px auto 12px }
+strong { font: 600 14px/1.5 ui-monospace, monospace; overflow-wrap: anywhere }
+.compact img { height: 36px }
+.compact svg { width: 18px; height: 18px }
+.picking .grid a { cursor: pointer }
+.grid a[aria-pressed=true] { outline: 2px solid {{mintStroke}}; background: #e5f6f2 }
+textarea { width: 100%; border: 1px solid #b3c9cd; border-radius: 6px; padding: 8px; color: {{ink}} }
+</style>
+<header>EDITABLE FIGURE &nbsp; / &nbsp; ASSETS</header>
+<h1>Symbols and illustrations</h1>
+<p>Open a PNG to save it, or click a symbol to download an SVG. For editable PowerPoint symbols, use <a href="../../references/visual-library.md">the native helper</a> with the ID shown.</p>
+<p>When the project and selected references leave the style open, start with line art for actors and equipment. Keep labels, links and status marks editable.</p>
+<nav>
+<input type="search" aria-label="Search IDs and picture descriptions" placeholder="Find an asset">
+<select aria-label="Family">
+<option value="">All families</option>
+<option value="line-art">Line art</option>
+<option value="soft">Soft illustration</option>
+<option value="technical">Technical perspective</option>
+<option value="symbols">Native symbols</option>
+</select>
+<div>
+<label>Symbol ink <input type="color" value="{{ink}}"></label>
+<button title="Ink" data-ink="{{ink}}"></button>
+<button title="Mint stroke" data-ink="{{mintStroke}}"></button>
+<button title="Coral stroke" data-ink="{{coralStroke}}"></button>
+<button title="Teal stroke" data-ink="{{tealStroke}}"></button>
+<button title="Gold stroke" data-ink="{{goldStroke}}"></button>
+</div>
+<label><input type="checkbox" id="compact"> Small preview</label>
+<label><input type="checkbox" id="pick"> Select IDs</label>
+<output aria-live="polite"></output>
+</nav>
+<div id="selection" hidden>
+<label>Click cards to select or remove them. Copy the IDs into your brief before leaving this page.
+<textarea readonly rows="2"></textarea></label>
+</div>
+<main>
+<!-- cards -->
+</main>
+<script>
+const search = document.querySelector('[type=search]');
+const family = document.querySelector('select');
+const ink = document.querySelector('[type=color]');
+function filter() {
+  let count = 0;
+  for (const section of document.querySelectorAll('section')) {
+    const start = count;
+    for (const card of section.querySelectorAll('a')) {
+      card.hidden = (family.value && family.value !== section.id) ||
+        !card.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+      if (!card.hidden) count++;
+    }
+    section.hidden = count === start;
+  }
+  document.querySelector('output').textContent = count + (count === 1 ? ' match' : ' matches');
+}
+function repaint() {
+  for (const card of document.querySelectorAll('#symbols a')) {
+    const svg = card.querySelector('svg');
+    svg.querySelector('path').setAttribute('stroke', ink.value);
+    card.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML);
+  }
+}
+search.oninput = family.onchange = filter;
+ink.oninput = repaint;
+for (const swatch of document.querySelectorAll('[data-ink]')) {
+  swatch.style.background = swatch.dataset.ink;
+  swatch.onclick = () => {
+    ink.value = swatch.dataset.ink;
+    repaint();
+  };
+}
+const pick = document.querySelector('#pick');
+const chosen = new Set();
+const cards = document.querySelectorAll('main a');
+function setMode() {
+  document.body.classList.toggle('compact', document.querySelector('#compact').checked);
+  document.body.classList.toggle('picking', pick.checked);
+  document.querySelector('#selection').hidden = !pick.checked;
+  for (const card of cards) {
+    if (pick.checked) {
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-pressed', String(chosen.has(card.querySelector('strong').textContent)));
+    } else {
+      card.removeAttribute('role');
+      card.removeAttribute('aria-pressed');
+    }
+  }
+}
+for (const card of cards) {
+  card.onclick = e => {
+    if (!pick.checked) return;
+    e.preventDefault();
+    const id = card.querySelector('strong').textContent;
+    if (chosen.has(id)) chosen.delete(id); else chosen.add(id);
+    card.setAttribute('aria-pressed', String(chosen.has(id)));
+    document.querySelector('textarea').value = [...chosen].join(', ');
+  };
+  card.onkeydown = e => {
+    if (pick.checked && e.key === ' ') { e.preventDefault(); card.click(); }
+  };
+}
+document.querySelectorAll('[type=checkbox]').forEach(el => el.onchange = setMode);
+setMode();
+filter();
+repaint();
+</script>
+</html>

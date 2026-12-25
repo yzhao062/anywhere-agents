@@ -1,0 +1,77 @@
+[
+  {
+    "id": "agent-right",
+    "family": "line-art",
+    "description": "Right-facing robot typing at a blue laptop."
+  },
+  {
+    "id": "agent-thinking",
+    "family": "line-art",
+    "description": "Right-facing robot at a laptop with one hand raised to its chin."
+  },
+  {
+    "id": "agent-left",
+    "family": "line-art",
+    "description": "Left-facing robot typing at a blue laptop."
+  },
+  {
+    "id": "coding-agent-right",
+    "family": "line-art",
+    "description": "Right-facing robot in glasses with a code symbol on the laptop."
+  },
+  {
+    "id": "coding-agent-left",
+    "family": "line-art",
+    "description": "Left-facing robot in glasses with a code symbol on the laptop."
+  },
+  {
+    "id": "desktop-monitor",
+    "family": "line-art",
+    "description": "Desktop computer with a blank blue screen."
+  },
+  {
+    "id": "desk-calendar",
+    "family": "line-art",
+    "description": "Ring-bound calendar with an empty grid."
+  },
+  {
+    "id": "server-stack",
+    "family": "line-art",
+    "description": "Two server units with blue indicators and dark vents."
+  },
+  {
+    "id": "open-ledger",
+    "family": "line-art",
+    "description": "Open record book with ruled pages."
+  },
+  {
+    "id": "model-chip",
+    "family": "soft",
+    "description": "Blue processor with a blank face for a separate label."
+  },
+  {
+    "id": "identity-badge",
+    "family": "soft",
+    "description": "Gold identity badge with a portrait and three placeholder lines."
+  },
+  {
+    "id": "standing-card",
+    "family": "soft",
+    "description": "Blank folded tabletop card with room for a separate label."
+  },
+  {
+    "id": "profile-document",
+    "family": "soft",
+    "description": "Folded-corner profile page with a portrait, two placeholder lines and a blank body."
+  },
+  {
+    "id": "paper-strip",
+    "family": "soft",
+    "description": "Blank torn paper strip with two holes and a curled corner."
+  },
+  {
+    "id": "server-rack",
+    "family": "technical",
+    "description": "Three stacked server units with vents and teal indicators."
+  }
+]

@@ -8,6 +8,12 @@ A result already discussed later can still earn space in the first figure. Keep 
 
 Apply the same decision to proposals and READMEs without copying the paper template. A proposal might pair its mechanism with clearly identified preliminary evidence. A README might pair a workflow with a verified output example. Neither needs a performance chart merely to look impressive.
 
+## Share one comparison across the drawing and the plot
+
+Give `programmatic-figure` the width left after gutters, the source records, units and the same name-to-style mapping as the schematic. Record the fill, stroke, marker and line style with the role in the [figure source notes](visual-library.md#keep-identity-stable). For example, keep a revised record's coral highlight and use `coralStroke` with circles for its curve. Follow the manuscript's colors when established.
+
+Draw a qualitative prediction as a native schematic when its geometry carries no numerical claim. Compute plotted points, thresholds and annotations from the underlying formula or observations. When the author needs editable chart data, populate the native chart from the same records and check the embedded workbook. Compare one named series and one numerical contrast across the source, plot, key and caption after assembly.
+
 ## Allocate width and whitespace independently
 
 1. Establish the usable width after outer margins.

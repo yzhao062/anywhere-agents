@@ -19,8 +19,15 @@ from matplotlib.transforms import Affine2D
 
 HERE = Path(__file__).resolve().parent
 PALETTE = HERE.parents[2] / "editable-figure/references/default-palette.json"
-FAMILY = {"Qwen4-Max": "qwen", "Qwen3.8-Max-0902": "qwen", "Opus5.5": "claude",
-          "GPT6.1-Sol": "openai", "GPT6-Astra": "openai", "Kimi K3.1": "kimi"}
+# Family, fill and stroke in the shared legend and bar order.
+SERIES = {
+    "Qwen4-Max": ("qwen", "coral", "coralStroke"),
+    "Qwen3.8-Max-0902": ("qwen", "mint", "mintStroke"),
+    "Opus5.5": ("claude", "teal", "tealStroke"),
+    "GPT6.1-Sol": ("openai", "gold", "goldStroke"),
+    "GPT6-Astra": ("openai", "gray", "slate"),
+    "Kimi K3.1": ("kimi", "slate", "ink"),
+}
 
 
 def logo_path(family):
@@ -60,16 +67,17 @@ def read_rows(name):
 
 
 def save(fig, folder, name):
+    metadata = {"pdf": {"CreationDate": None}, "svg": {"Date": None}}
     for suffix in ("pdf", "svg", "png"):
-        fig.savefig(folder / f"{name}.{suffix}", dpi=165, facecolor="white")
+        fig.savefig(folder / f"{name}.{suffix}", dpi=165, facecolor="white", metadata=metadata.get(suffix))
     plt.close(fig)
 
 
 def benchmarks(colors):
     rows = read_rows("benchmarks.csv")
-    models = list(FAMILY)
-    marks = {family: logo_path(family) for family in set(FAMILY.values())}
-    fills = [colors[k] for k in ("coral", "mint", "teal", "gold", "gray", "mutedText")]
+    models = list(SERIES)
+    families = {family for family, _, _ in SERIES.values()}
+    marks = {family: logo_path(family) for family in families}
     fig, axes = plt.subplots(2, 3, figsize=(11, 6.5))
     fig.subplots_adjust(left=.055, right=.985, top=.727, bottom=.094, wspace=.19, hspace=.56)
     fig.text(.043, .927, "Qwen4-Max across six benchmarks", size=24, weight="bold")
@@ -79,7 +87,9 @@ def benchmarks(colors):
         gain, task = max(gains)
         fig.text(.045, .874, f"Largest Qwen4-Max minus Qwen3.8-Max difference: {gain:+.1f} points on {task}.",
                  size=11, color=colors["mutedText"])
-    fig.legend([Patch(facecolor=c) for c in fills], models, loc="center left",
+    handles = [Patch(facecolor=colors[fill], edgecolor=colors[stroke], linewidth=.9)
+               for _, fill, stroke in SERIES.values()]
+    fig.legend(handles, models, loc="center left",
                bbox_to_anchor=(.039, .808), frameon=False, ncols=6, fontsize=9,
                handlelength=1.05, columnspacing=2.0)
     for ax, row in zip(axes.flat, rows):
@@ -89,18 +99,21 @@ def benchmarks(colors):
         ax.tick_params(axis="y", length=0, labelsize=7, colors=colors["mutedText"], pad=2)
         ax.grid(axis="y", color=colors["rule"], linewidth=.6)
         ax.set_axisbelow(True)
-        for x, (model, color) in enumerate(zip(models, fills)):
+        for x, (model, (family, fill, stroke)) in enumerate(SERIES.items()):
             value = row[model]
             if not value:
                 ax.text(x, 4, "n/a", ha="center", size=8, color=colors["mutedText"])
                 continue
             score = float(value)
+            color = colors[fill]
             base = tuple(.76 + .24 * channel for channel in to_rgb(color))
             ramp = LinearSegmentedColormap.from_list("bar", [base, color])
             ax.pcolormesh([x-.38, x+.38], [0, score], [[0, 0], [1, 1]],
                           cmap=ramp, shading="gouraud", zorder=2)
-            add_bar_logo(ax, x, score, marks[FAMILY[model]], colors["ink"])
+            ax.hlines(score, x-.38, x+.38, color=colors[stroke], linewidth=1.2, zorder=4)
+            add_bar_logo(ax, x, score, marks[family], colors["ink"])
             ax.text(x, score+2.6, value, ha="center", fontsize=9,
+                    bbox=dict(facecolor=colors["background"], edgecolor="none", pad=.5),
                     weight="bold" if x == 0 else "normal")
     fig.text(.044, .027, "Source: Qwen4-Max release evaluation  ·  Scores as reported  ·  n/a = score not shown in the source",
              size=8.2, color=colors["mutedText"])
@@ -114,19 +127,18 @@ def efficiency(colors):
     fig.text(.048, .915, "Score versus tokens per task", size=24, weight="bold")
     fig.text(.05, .85, "Each point is one reasoning setting. Brackets compare token use at Xhigh.",
              size=11, color=colors["mutedText"])
-    styles = [
-        ("Qwen4-Max", colors["coralStroke"], colors["coral"], "o", "-"),
-        ("Qwen3.8-Max-0902", colors["mintStroke"], colors["mint"], "D", "--"),
-    ]
+    styles = {"Qwen4-Max": ("o", "-"), "Qwen3.8-Max-0902": ("D", "--")}
     for ax, task in zip(axes, dict.fromkeys(row["benchmark"] for row in rows)):
         ax.set_title(task, loc="left", fontsize=14, weight="bold", pad=10)
-        for model, edge, fill, marker, style in styles:
+        for model, (marker, style) in styles.items():
+            _, fill, stroke = SERIES[model]
+            edge = colors[stroke]
             by_effort = {r["effort"]: r for r in rows if r["benchmark"] == task and r["model"] == model}
             points = [by_effort[effort] for effort in ("Low", "High", "Xhigh") if effort in by_effort]
             xs = [int(p["tokens_per_task_k"]) for p in points]
             ys = [float(p["score"]) for p in points]
             ax.plot(xs, ys, color=edge, linestyle=style, lw=2.1, marker=marker, ms=7,
-                    markerfacecolor=fill, markeredgewidth=1.3, label=model)
+                    markerfacecolor=colors[fill], markeredgewidth=1.3, label=model)
             for x, y, p in zip(xs, ys, points):
                 low = p["effort"] == "Low"
                 offset = (-5, 6) if p["effort"] == "High" else (0, -9 if low else 8)
@@ -136,7 +148,7 @@ def efficiency(colors):
         ax.margins(x=.12, y=.24)
         costs = {r["model"]: int(r["tokens_per_task_k"]) for r in rows
                  if r["benchmark"] == task and r["effort"] == "Xhigh"}
-        if all(model in costs for model, *_ in styles):
+        if styles.keys() <= costs.keys():
             xhigh = [costs["Qwen4-Max"], costs["Qwen3.8-Max-0902"]]
             lower, upper = ax.get_ylim()
             span = upper - lower
@@ -144,7 +156,8 @@ def efficiency(colors):
             ax.set_ylim(lower, upper + .19 * span)
             ax.plot(xhigh, [bracket, bracket], color=colors["mutedText"], marker="|", ms=6, lw=.7)
             ax.annotate(f"Xhigh gap ≈{abs(xhigh[1] - xhigh[0])}k tokens", (sum(xhigh)/2, bracket),
-                        xytext=(0, 5), textcoords="offset points", ha="center", size=8, color=colors["ink"])
+                        xytext=(0, 5), textcoords="offset points", ha="center", size=8, color=colors["ink"],
+                        bbox=dict(facecolor=colors["background"], edgecolor="none", pad=1))
         ax.yaxis.set_major_locator(MultipleLocator(5 if task == "Work360" else 10))
         ax.xaxis.set_major_locator(MultipleLocator(20 if task == "Work360" else 50))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:g}k"))
@@ -170,7 +183,7 @@ if __name__ == "__main__":
                          "axes.labelcolor": colors["ink"], "axes.titlecolor": colors["ink"],
                          "axes.spines.top": False, "axes.spines.right": False,
                          "axes.spines.left": False, "axes.spines.bottom": False,
-                         "svg.fonttype": "none", "pdf.fonttype": 42})
+                         "svg.fonttype": "none", "svg.hashsalt": "qwen", "pdf.fonttype": 42})
     args.out.mkdir(parents=True, exist_ok=True)
     save(benchmarks(colors), args.out, "benchmarks")
     save(efficiency(colors), args.out, "efficiency")

@@ -7,11 +7,14 @@
     "teal": "#4198AC",
     "gold": "#ECB66C",
     "gray": "#C9C9C9",
-    "ink": "#202923",
-    "mutedText": "#67756D",
+    "slate": "#67756D",
+    "ink": "#11273B",
+    "mutedText": "#496072",
     "rule": "#DCE6DF",
-    "mintStroke": "#365E49",
-    "coralStroke": "#B66037"
+    "mintStroke": "#007568",
+    "coralStroke": "#BB542D",
+    "tealStroke": "#1D6879",
+    "goldStroke": "#80500B"
   },
   "pairOrder": ["mint", "coral"],
   "categoricalOrder": ["mint", "teal", "gold", "coral"]

@@ -70,7 +70,8 @@ jobs:
         # PyMuPDF backs skills/editable-figure/scripts/inspect_figure_pdf.py
         # and is optional there for the same reason: without it,
         # tests/test_inspect_figure_pdf.py skips its whole class.
-        run: python -m pip install --quiet pyyaml agent-style pymupdf
+        # The icon tests need python-pptx and Pillow. Plot tests need Matplotlib and fontTools.
+        run: python -m pip install --quiet pyyaml agent-style pymupdf python-pptx pillow matplotlib fonttools
 
       - name: Run validation tests
         run: python -B -m unittest discover -s tests -p "test_*.py" -v

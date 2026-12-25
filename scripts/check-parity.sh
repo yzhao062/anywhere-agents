@@ -304,6 +304,7 @@ strict_test_files=(
   tests/test_generator.py
   tests/test_inspect_figure_pdf.py
   tests/test_monitor.py
+  tests/test_native_icons.py
   tests/test_shell_nounset_arrays.py
   tests/test_skill_size.py
   # Pins the one tracked link that shows a source repo's skills/ to Codex.

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Figure library · Symbols and illustrations</title>
+<style>
+* { box-sizing: border-box }
+body { margin: auto; padding: 36px 4vw 60px; max-width: 1330px; background: #f6f8f8; color: #11273B; font: 15px/1.5 system-ui, sans-serif }
+header { color: #007568; letter-spacing: .12em; font-weight: 650; font-size: 12px }
+h1 { margin: .2em 0; letter-spacing: -.035em; font-size: clamp(28px,4vw,38px) }
+h2 { font-size: 18px; margin: 30px 0 12px }
+p, small { color: #496072; margin: 6px 0 }
+nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 22px 0 }
+input, select { font: inherit; color: inherit; accent-color: #007568; vertical-align: middle }
+input[type=search], select { border: 1px solid #b3c9cd; border-radius: 6px; padding: 7px; max-width: 100%; background: white }
+button { height: 22px; width: 22px; border: 2px solid white; border-radius: 50%; outline: 1px solid #b3c9cd; cursor: pointer }
+button:focus-visible { outline: 2px solid #11273B }
+input[type=color] { padding: 1px; border: 0; background: none; cursor: pointer }
+output { color: #007568; font-weight: 600 }
+.grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 10px }
+a { color: #007568 }
+.grid a { display: flex; align-items: center; flex-direction: column; text-align: center; text-decoration: none; background: white; padding: 16px 10px; border: 1px solid #dce5e7; border-radius: 9px }
+.grid a:hover,.grid a:focus { border-color: #007568; box-shadow: 0 2px 5px #11273B10 }
+.grid [hidden] { display: none }
+img { width: 100%; height: 118px; object-fit: contain; margin-bottom: 12px }
+#symbols .grid { grid-template-columns: repeat(auto-fill,minmax(108px,1fr)) }
+svg { width: 42px; height: 42px; margin: 6px auto 12px }
+strong { font: 600 14px/1.5 ui-monospace, monospace; overflow-wrap: anywhere }
+.compact img { height: 36px }
+.compact svg { width: 18px; height: 18px }
+.picking .grid a { cursor: pointer }
+.grid a[aria-pressed=true] { outline: 2px solid #007568; background: #e5f6f2 }
+textarea { width: 100%; border: 1px solid #b3c9cd; border-radius: 6px; padding: 8px; color: #11273B }
+</style>
+<header>EDITABLE FIGURE &nbsp; / &nbsp; ASSETS</header>
+<h1>Symbols and illustrations</h1>
+<p>Open a PNG to save it, or click a symbol to download an SVG. For editable PowerPoint symbols, use <a href="../../references/visual-library.md">the native helper</a> with the ID shown.</p>
+<p>When the project and selected references leave the style open, start with line art for actors and equipment. Keep labels, links and status marks editable.</p>
+<nav>
+<input type="search" aria-label="Search IDs and picture descriptions" placeholder="Find an asset">
+<select aria-label="Family">
+<option value="">All families</option>
+<option value="line-art">Line art</option>
+<option value="soft">Soft illustration</option>
+<option value="technical">Technical perspective</option>
+<option value="symbols">Native symbols</option>
+</select>
+<div>
+<label>Symbol ink <input type="color" value="#11273B"></label>
+<button title="Ink" data-ink="#11273B"></button>
+<button title="Mint stroke" data-ink="#007568"></button>
+<button title="Coral stroke" data-ink="#BB542D"></button>
+<button title="Teal stroke" data-ink="#1D6879"></button>
+<button title="Gold stroke" data-ink="#80500B"></button>
+</div>
+<label><input type="checkbox" id="compact"> Small preview</label>
+<label><input type="checkbox" id="pick"> Select IDs</label>
+<output aria-live="polite"></output>
+</nav>
+<div id="selection" hidden>
+<label>Click cards to select or remove them. Copy the IDs into your brief before leaving this page.
+<textarea readonly rows="2"></textarea></label>
+</div>
+<main>
+<section id="line-art"><h2>Line art · Agents and equipment</h2><div class="grid">
+<a href="agent-right.png" target="_blank" rel="noopener"><img src="agent-right.png" alt=""><strong>agent-right</strong><small>Right-facing robot typing at a blue laptop.</small></a>
+<a href="agent-thinking.png" target="_blank" rel="noopener"><img src="agent-thinking.png" alt=""><strong>agent-thinking</strong><small>Right-facing robot at a laptop with one hand raised to its chin.</small></a>
+<a href="agent-left.png" target="_blank" rel="noopener"><img src="agent-left.png" alt=""><strong>agent-left</strong><small>Left-facing robot typing at a blue laptop.</small></a>
+<a href="coding-agent-right.png" target="_blank" rel="noopener"><img src="coding-agent-right.png" alt=""><strong>coding-agent-right</strong><small>Right-facing robot in glasses with a code symbol on the laptop.</small></a>
+<a href="coding-agent-left.png" target="_blank" rel="noopener"><img src="coding-agent-left.png" alt=""><strong>coding-agent-left</strong><small>Left-facing robot in glasses with a code symbol on the laptop.</small></a>
+<a href="desktop-monitor.png" target="_blank" rel="noopener"><img src="desktop-monitor.png" alt=""><strong>desktop-monitor</strong><small>Desktop computer with a blank blue screen.</small></a>
+<a href="desk-calendar.png" target="_blank" rel="noopener"><img src="desk-calendar.png" alt=""><strong>desk-calendar</strong><small>Ring-bound calendar with an empty grid.</small></a>
+<a href="server-stack.png" target="_blank" rel="noopener"><img src="server-stack.png" alt=""><strong>server-stack</strong><small>Two server units with blue indicators and dark vents.</small></a>
+<a href="open-ledger.png" target="_blank" rel="noopener"><img src="open-ledger.png" alt=""><strong>open-ledger</strong><small>Open record book with ruled pages.</small></a>
+</div></section>
+<section id="soft"><h2>Soft illustration · Objects</h2><div class="grid">
+<a href="model-chip.png" target="_blank" rel="noopener"><img src="model-chip.png" alt=""><strong>model-chip</strong><small>Blue processor with a blank face for a separate label.</small></a>
+<a href="identity-badge.png" target="_blank" rel="noopener"><img src="identity-badge.png" alt=""><strong>identity-badge</strong><small>Gold identity badge with a portrait and three placeholder lines.</small></a>
+<a href="standing-card.png" target="_blank" rel="noopener"><img src="standing-card.png" alt=""><strong>standing-card</strong><small>Blank folded tabletop card with room for a separate label.</small></a>
+<a href="profile-document.png" target="_blank" rel="noopener"><img src="profile-document.png" alt=""><strong>profile-document</strong><small>Folded-corner profile page with a portrait, two placeholder lines and a blank body.</small></a>
+<a href="paper-strip.png" target="_blank" rel="noopener"><img src="paper-strip.png" alt=""><strong>paper-strip</strong><small>Blank torn paper strip with two holes and a curled corner.</small></a>
+</div></section>
+<section id="technical"><h2>Technical perspective · Equipment</h2><div class="grid">
+<a href="server-rack.png" target="_blank" rel="noopener"><img src="server-rack.png" alt=""><strong>server-rack</strong><small>Three stacked server units with vents and teal indicators.</small></a>
+</div></section>
+<section id="symbols"><h2>Native symbols · 24-unit grid</h2><div class="grid">
+<a download="shield.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 2 C 14 4 18 5 21 5 L 21 10 C 21 16 17 20 12 22 C 7 20 3 16 3 10 L 3 5 C 6 5 10 4 12 2 Z" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>shield</strong></a>
+<a download="search.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 10.5 3 C 14.64 3 18 6.36 18 10.5 C 18 14.64 14.64 18 10.5 18 C 6.36 18 3 14.64 3 10.5 C 3 6.36 6.36 3 10.5 3 Z M 15.8 15.8 L 22 22" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>search</strong></a>
+<a download="warning.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 10.5 4 C 11.2 2.7 12.8 2.7 13.5 4 L 22 18.5 C 22.7 19.7 22 21 20.5 21 L 3.5 21 C 2 21 1.3 19.7 2 18.5 Z M 12 9 L 12 14 M 12 17 L 12 17.2" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>warning</strong></a>
+<a download="clock.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 2 C 17.52 2 22 6.48 22 12 C 22 17.52 17.52 22 12 22 C 6.48 22 2 17.52 2 12 C 2 6.48 6.48 2 12 2 Z M 12 6 L 12 12 L 16 14.5" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>clock</strong></a>
+<a download="verified.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 2 C 17.52 2 22 6.48 22 12 C 22 17.52 17.52 22 12 22 C 6.48 22 2 17.52 2 12 C 2 6.48 6.48 2 12 2 Z M 7 12 L 10.5 15.5 L 17 8.5" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>verified</strong></a>
+<a download="edit.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 3 21 L 4 16 L 17 3 C 18 2 19 2 20 3 L 21 4 C 22 5 22 6 21 7 L 8 20 Z M 14 6 L 18 10 M 4 16 L 8 20 M 13 21 L 21 21" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>edit</strong></a>
+<a download="terminal.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 5 4 L 19 4 C 21 4 22 5 22 7 L 22 17 C 22 19 21 20 19 20 L 5 20 C 3 20 2 19 2 17 L 2 7 C 2 5 3 4 5 4 Z M 6 8 L 10 12 L 6 16 M 12 16 L 18 16" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>terminal</strong></a>
+<a download="identity.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 9 5 L 4 5 C 3 5 2 6 2 7 L 2 18 C 2 19 3 20 4 20 L 20 20 C 21 20 22 19 22 18 L 22 7 C 22 6 21 5 20 5 L 15 5 M 9 3 L 15 3 L 15 7 L 9 7 Z M 8 10 C 10.6 10 10.6 14 8 14 C 5.4 14 5.4 10 8 10 Z M 4.8 17 C 5.5 14.8 10.5 14.8 11.2 17 M 14 11 L 19 11 M 14 15 L 17 15" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>identity</strong></a>
+<a download="document.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 6 2 L 14 2 L 20 8 L 20 20 C 20 21 19 22 18 22 L 6 22 C 5 22 4 21 4 20 L 4 4 C 4 3 5 2 6 2 Z M 14 2 L 14 8 L 20 8 M 8 12 L 16 12 M 8 16 L 14 16" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>document</strong></a>
+<a download="database.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 3 6 C 3 1 21 1 21 6 C 21 11 3 11 3 6 Z M 3 6 L 3 18 C 3 23 21 23 21 18 L 21 6 M 3 12 C 3 17 21 17 21 12" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>database</strong></a>
+<a download="model.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 7 5 L 17 5 C 18 5 19 6 19 7 L 19 17 C 19 18 18 19 17 19 L 7 19 C 6 19 5 18 5 17 L 5 7 C 5 6 6 5 7 5 Z M 9 9 L 15 9 L 15 15 L 9 15 Z M 8 2 L 8 5 M 12 2 L 12 5 M 16 2 L 16 5 M 8 19 L 8 22 M 12 19 L 12 22 M 16 19 L 16 22 M 2 8 L 5 8 M 2 12 L 5 12 M 2 16 L 5 16 M 19 8 L 22 8 M 19 12 L 22 12 M 19 16 L 22 16" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>model</strong></a>
+<a download="key.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 10.5 14.5 C 8 15.4 5 14.6 3.4 12.5 C 1.3 9.8 1.7 6 4.2 3.8 C 6.6 1.6 10.3 1.6 12.8 3.8 C 14.8 5.6 15.4 8.2 14.5 10.5 L 22 18 L 22 22 L 17 22 L 17 19 L 14 19 L 14 18 Z M 7 5.5 C 9 5.5 9 8.5 7 8.5 C 5 8.5 5 5.5 7 5.5 Z" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>key</strong></a>
+<a download="user.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 2.5 C 18.2 2.5 18.2 12 12 12 C 5.8 12 5.8 2.5 12 2.5 Z M 3 21 C 3 12 21 12 21 21 Z" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>user</strong></a>
+<a download="lock.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 6 10 L 18 10 C 19 10 20 11 20 12 L 20 20 C 20 21 19 22 18 22 L 6 22 C 5 22 4 21 4 20 L 4 12 C 4 11 5 10 6 10 Z M 7 10 L 7 7 C 7 0.5 17 0.5 17 7 L 17 10 M 12 14.5 L 12 17.5" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>lock</strong></a>
+<a download="message.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 6 3 L 18 3 C 20.5 3 22 4.5 22 7 L 22 14 C 22 16.5 20.5 18 18 18 L 11 18 L 5 22 L 5 18 C 3 17.5 2 16 2 14 L 2 7 C 2 4.5 3.5 3 6 3 Z M 7 9 L 17 9 M 7 13 L 13 13" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>message</strong></a>
+<a download="layers.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 2.5 L 22 7 L 12 11.5 L 2 7 Z M 2 12 L 12 16.5 L 22 12 M 2 17 L 12 21.5 L 22 17" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>layers</strong></a>
+<a download="target.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 4 C 16.42 4 20 7.58 20 12 C 20 16.42 16.42 20 12 20 C 7.58 20 4 16.42 4 12 C 4 7.58 7.58 4 12 4 Z M 12 1.5 L 12 7 M 12 17 L 12 22.5 M 1.5 12 L 7 12 M 17 12 L 22.5 12 M 12 11.7 L 12 12.3" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>target</strong></a>
+<a download="agent.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 7 6 L 17 6 C 20 6 21 8 21 10 L 21 16 C 21 19 19 20 17 20 L 7 20 C 5 20 3 19 3 16 L 3 10 C 3 8 4 6 7 6 Z M 12 2 L 12 6 M 10.5 2 L 13.5 2 M 1.5 11 L 1.5 15 M 22.5 11 L 22.5 15 M 8 11 L 8 13 M 16 11 L 16 13 M 10 16 C 11 17 13 17 14 16" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>agent</strong></a>
+<a download="chart.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 3 3 L 3 21 L 22 21 M 7 17 L 7 12 M 11.5 17 L 11.5 5 M 16 17 L 16 10 M 20.5 17 L 20.5 7" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>chart</strong></a>
+<a download="code.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 7 6 L 2 12 L 7 18 M 14.5 3 L 9.5 21 M 17 6 L 22 12 L 17 18" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>code</strong></a>
+<a download="monitor.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 4 3 L 20 3 C 21 3 22 4 22 5 L 22 15 C 22 16 21 17 20 17 L 4 17 C 3 17 2 16 2 15 L 2 5 C 2 4 3 3 4 3 Z M 12 17 L 12 21 M 7 21 L 17 21" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>monitor</strong></a>
+<a download="calendar.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 5 5 L 19 5 C 20 5 21 6 21 7 L 21 19 C 21 20 20 21 19 21 L 5 21 C 4 21 3 20 3 19 L 3 7 C 3 6 4 5 5 5 Z M 3 10 L 21 10 M 8 2 L 8 7 M 16 2 L 16 7" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>calendar</strong></a>
+<a download="ledger.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 12 6 C 9 4 6 4 2 4 L 2 18 C 6 18 9 18 12 20 C 15 18 18 18 22 18 L 22 4 C 18 4 15 4 12 6 L 12 20" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>ledger</strong></a>
+<a download="server.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 4 3 L 20 3 C 21 3 22 4 22 5 L 22 9 C 22 10 21 11 20 11 L 4 11 C 3 11 2 10 2 9 L 2 5 C 2 4 3 3 4 3 Z M 6 7 L 6.2 7 M 11 7 L 18 7 M 4 14 L 20 14 C 21 14 22 15 22 16 L 22 20 C 22 21 21 22 20 22 L 4 22 C 3 22 2 21 2 20 L 2 16 C 2 15 3 14 4 14 Z M 6 18 L 6.2 18 M 11 18 L 18 18" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>server</strong></a>
+<a download="gate.svg"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M 2 21 L 2 4 L 5 4 L 5 21 M 19 21 L 19 4 L 22 4 L 22 21 M 5 7 L 19 7 M 5 15 L 19 15 M 9 7 L 9 15 M 15 7 L 15 15" fill="none" stroke="#11273B" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>gate</strong></a>
+</div></section>
+</main>
+<script>
+const search = document.querySelector('[type=search]');
+const family = document.querySelector('select');
+const ink = document.querySelector('[type=color]');
+function filter() {
+  let count = 0;
+  for (const section of document.querySelectorAll('section')) {
+    const start = count;
+    for (const card of section.querySelectorAll('a')) {
+      card.hidden = (family.value && family.value !== section.id) ||
+        !card.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+      if (!card.hidden) count++;
+    }
+    section.hidden = count === start;
+  }
+  document.querySelector('output').textContent = count + (count === 1 ? ' match' : ' matches');
+}
+function repaint() {
+  for (const card of document.querySelectorAll('#symbols a')) {
+    const svg = card.querySelector('svg');
+    svg.querySelector('path').setAttribute('stroke', ink.value);
+    card.href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.outerHTML);
+  }
+}
+search.oninput = family.onchange = filter;
+ink.oninput = repaint;
+for (const swatch of document.querySelectorAll('[data-ink]')) {
+  swatch.style.background = swatch.dataset.ink;
+  swatch.onclick = () => {
+    ink.value = swatch.dataset.ink;
+    repaint();
+  };
+}
+const pick = document.querySelector('#pick');
+const chosen = new Set();
+const cards = document.querySelectorAll('main a');
+function setMode() {
+  document.body.classList.toggle('compact', document.querySelector('#compact').checked);
+  document.body.classList.toggle('picking', pick.checked);
+  document.querySelector('#selection').hidden = !pick.checked;
+  for (const card of cards) {
+    if (pick.checked) {
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-pressed', String(chosen.has(card.querySelector('strong').textContent)));
+    } else {
+      card.removeAttribute('role');
+      card.removeAttribute('aria-pressed');
+    }
+  }
+}
+for (const card of cards) {
+  card.onclick = e => {
+    if (!pick.checked) return;
+    e.preventDefault();
+    const id = card.querySelector('strong').textContent;
+    if (chosen.has(id)) chosen.delete(id); else chosen.add(id);
+    card.setAttribute('aria-pressed', String(chosen.has(id)));
+    document.querySelector('textarea').value = [...chosen].join(', ');
+  };
+  card.onkeydown = e => {
+    if (pick.checked && e.key === ' ') { e.preventDefault(); card.click(); }
+  };
+}
+document.querySelectorAll('[type=checkbox]').forEach(el => el.onchange = setMode);
+setMode();
+filter();
+repaint();
+</script>
+</html>
