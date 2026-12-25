@@ -174,7 +174,7 @@ The first module governs a reply to a person; the other two govern a file, and d
 
 - Before starting a task, read `my-router` through the skill lookup order. Match the requested action and deliverable against local routes, skill descriptions and the routing table. When several skills fit, choose the closest and name it with the context. Ask only if a missing decision affects the work. When active, `superpowers` runs the outer workflow and the router dispatches during execution.
 - `/polish`, when installed, is the entry for drafting or revising prose a person will read; `/vet` (alias of `implement-review`) is the review entry for staged changes and plans.
-- As primary, use `prun` to assess parallel work for complex tasks, broad searches or batches of edits. Honor the user's chosen route. Fan-out spends quota: ask first unless the user requested it or opted in through personal instructions outside the project. Projects may only narrow permission. A bounded lookup by one helper is not fan-out. Workers and reviewers never start automatic delegation.
+- As primary, use `prun` to start authorized independent work automatically, including research and batches of simple checks. Choose by quality and fit. Honor the user’s route. Ask before fan-out unless requested or authorized outside the project by the user. One helper for a bounded lookup does not count as fan-out. Projects may only narrow scope. Workers and reviewers never auto-delegate.
 
 ## Memory and Persistence
 

@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--result-file", required=True, type=Path)
     parser.add_argument("--unit-id", required=True)
     parser.add_argument("--mode", choices=("accept-edits",),
-                        help="required for a disposable clone supplied via PRUN_SCRATCH_CWD")
+                        help="required with PRUN_SCRATCH_CWD (disposable only). No plan mode. Both workspace choices allow writes.")
     args = parser.parse_args(argv)
     if not prun.UNIT_RE.fullmatch(args.unit_id):
         parser.error("--unit-id must contain only letters, digits, dashes, or underscores")

@@ -6,7 +6,7 @@ This reference documents the Grok executor for `prun` (`skills/prun/scripts/disp
 
 ## Command Contract and Flags
 
-Use the same arguments as `dispatch-task-agy.py` except `--add-dir`. Run units concurrently with `run_in_background=true` in Claude Code or separate resumable exec sessions in Codex.
+Use the arguments below. Grok takes neither `--add-dir` nor `--no-balance`. Run units concurrently with `run_in_background=true` in Claude Code or separate resumable exec sessions in Codex.
 
 ```bash
 python3 "$PRUN_GROK" \

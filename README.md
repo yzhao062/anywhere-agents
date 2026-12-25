@@ -104,7 +104,7 @@ For example, `/vet auto both` or `$implement-review auto both` launches two inde
 
 ### Split Independent Work
 
-Use `/prun` or `$prun` for separate tasks such as comparing two implementations. Without broader opt-in, a bare request uses Agy alone. A named pool such as `/prun agy claude` replaces the default. For automatic delegation, authorize the accounts, tools and material in your personal instructions. The lead checks the results and integrates them. [Workers](https://anywhere-agents.readthedocs.io/en/latest/skills/prun/) do not count as independent reviewers.
+Use `/prun` or `$prun` for independent work. Multiple Agy workers can check separate groups of sources while a peer verifies disputed claims. Without broader opt-in, a bare request uses Agy alone. A named pool such as `/prun agy claude` replaces the default. For automatic delegation, authorize the accounts, tools and material in your personal instructions. The lead checks the results and integrates them. [Workers](https://anywhere-agents.readthedocs.io/en/latest/skills/prun/) do not count as independent reviewers.
 
 ## Included Skills
 

@@ -228,6 +228,14 @@ class DispatchTaskClaudeTests(unittest.TestCase):
         self.assertEqual(self.result.read_text().strip(), RESPONSE)
         self.monitor(state, "done")
 
+    def test_plan_mode_never_launches_a_write_capable_worker(self):
+        proc = self.dispatch("--mode", "plan")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("plan", proc.stderr)
+        self.assertEqual(proc.stdout, "")
+        self.assertFalse(self.calls.exists())
+        self.assertFalse(self.result.exists())
+
     def test_clone_requires_explicit_mode(self):
         clone = self.root / "unit clone"
         clone.mkdir()

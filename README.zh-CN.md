@@ -104,7 +104,7 @@ For every bug fix, add a regression test.
 
 ### 拆分独立任务
 
-需要并行处理独立任务时，例如分别检查两种实现并比较结果，可用 `/prun` 或 `$prun`。如果没有额外授权，未指定执行方时只使用 Agy。显式指定执行方会替换默认组合，例如 `/prun agy claude`。如需自动分派，请在个人指令中写明允许使用的账户、工具和材料。主导方核对并整合结果。[执行子任务的智能体](https://anywhere-agents.readthedocs.io/en/latest/skills/prun/)不计入独立审查方。
+使用 `/prun` 或 `$prun` 分派独立任务。例如，可以同时启动多个 Agy 分组核对资料，另一家负责复核有争议的结论。如果没有额外授权，未指定执行方时只使用 Agy。显式指定执行方会替换默认组合，例如 `/prun agy claude`。如需自动分派，请在个人指令中写明允许使用的账户、工具和材料。主导方核对并整合结果。[执行子任务的智能体](https://anywhere-agents.readthedocs.io/en/latest/skills/prun/)不计入独立审查方。
 
 ## 内置技能
 

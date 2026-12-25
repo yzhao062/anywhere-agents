@@ -72,7 +72,7 @@ By default, you relay the prompt. With authenticated CLIs, `/vet auto both` in C
 
 **Check what you can share.** Automated reviewers can run tools unattended. Codex works in the checkout. Other reviewers can receive the entire Git index, including tracked files outside the diff. A disposable snapshot does not restrict access to your machine.
 
-For independent work such as checking two implementations, use [`prun`](skills/prun.md). The lead assigns work and integrates the results. Workers cannot serve as independent reviewers. A named worker pool replaces the default. Automatic delegation requires personal opt-in.
+For independent work such as splitting source checks across several Agy workers, use [`prun`](skills/prun.md). The lead assigns work and integrates the results. Workers cannot serve as independent reviewers. A named worker pool replaces the default. Automatic delegation requires personal opt-in.
 
 ### Quota and Session Checks
 

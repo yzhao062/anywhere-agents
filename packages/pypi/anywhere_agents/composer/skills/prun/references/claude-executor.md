@@ -10,8 +10,8 @@ the registry's Claude `prun-worker` role, which defaults to the Workflow model
 ```
 
 The dispatcher creates a scratch directory. To edit code, set `PRUN_SCRATCH_CWD` to the
-unit's disposable clone with its remote removed and add `--mode accept-edits`. Never supply
-the original checkout. Both modes run `claude -p` with `bypassPermissions`. The worker can
+unit's disposable clone with its remote removed and add `--mode accept-edits`. Neither `--mode plan` nor `--add-dir` is supported. Never supply
+the original checkout. Both workspace choices run `claude -p` with `bypassPermissions`. If the user requires enforced read-only access, do not use this dispatcher. The worker can
 fetch pages, run code and write files unattended. The workspace limits accidental edits,
 but does not restrict filesystem or network access. Workers must never commit, push, or
 perform destructive Git operations.

@@ -9,7 +9,9 @@ The Git tag and the Python and npm packages share a version. By default, both la
 
 ## [Unreleased]
 
-_No unreleased changes queued._
+### Changed
+
+- After personal opt-in, the primary starts ready headless work and useful native helpers before waiting for results. Several Agy workers can split a batch of routine checks. The `prun` dispatch table lists workspace flags for each CLI.
 
 ## [0.13.0] — 2026-12-24
 

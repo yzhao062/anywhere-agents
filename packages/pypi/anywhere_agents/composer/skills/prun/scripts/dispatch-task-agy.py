@@ -216,7 +216,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "directory. PRUN_SCRATCH_CWD or --add-dir requires an explicit "
             "mode, because accept-edits can write there; the caller must "
             "provide disposable directories. plan is the read-only opt-in "
-            "and never gets the skip flag"
+            "and can deny unattended shell or web tools even on exit 0"
         ),
     )
     parser.add_argument(
@@ -1262,7 +1262,7 @@ def main(argv: list[str] | None = None) -> int:
             return fail(
                 "PRUN_SCRATCH_CWD and --add-dir require an explicit "
                 "--mode plan or --mode accept-edits; use accept-edits only "
-                "with disposable directories"
+                "with disposable directories. Plan mode can deny unattended shell or web tools"
             )
         args.mode = "accept-edits"
 

@@ -10,7 +10,7 @@
 | `ci-mockup-figure` | HTML mockup, interactive dashboard, screenshot, Gantt, TikZ or skia-canvas diagram, arrow routing, 系统示意图截图 | Match the requested capture or diagram format. A working application has a different deliverable. |
 | `readme-polish` | README layout, audit, structure, badges, hero, README 排版 | Use the installed writing workflow for prose. Combine both for a rewrite with layout changes. |
 | `agent-models` | Check or change an agent role's model or effort, verify settings, investigate `MODEL-MISMATCH`, or wire a model launcher | Run `show` and `doctor` before answering, and `verify` for actual runs. Never rely on memory. Questions about an experimental baseline belong with the experiment. |
-| `prun` | Parallel work, independent checks, broad searches, separable revisions, 并行核对 | The primary assesses execution separately from domain selection. A request to work alone stays solo. |
+| `prun` | Broad research, independent checks, batch edits or repeated work across sources, 批量核对 | The primary launches authorized workers alongside the domain workflow. Simple items can form a large batch. Honor requests to work alone. |
 
 ## Overlapping requests
 
